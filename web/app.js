@@ -430,6 +430,7 @@ function updateTimeline() {
   seek.disabled = !ready;
   seek.max = ready ? audio.duration : 1;
   seek.value = ready ? audio.currentTime : 0;
+  seek.style.setProperty('--progress', (ready ? 100 * audio.currentTime / audio.duration : 0) + '%');
   text('elapsed', seconds(audio.currentTime));
   text('duration', seconds(audio.duration));
 }
