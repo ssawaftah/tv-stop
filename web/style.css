@@ -44,7 +44,7 @@ button:focus,select:focus,input:focus{outline:2px solid var(--focus);outline-off
 .weather{grid-area:weather}
 .prayers{grid-area:prayers}
 .player{grid-area:player}
-.dashboard .prayers,.dashboard .player{align-self:end;width:100%;padding:.72rem 1rem}
+.dashboard .prayers,.dashboard .player{align-self:stretch;width:100%;padding:.72rem 1rem}
 h2,p{margin:0}
 h2{font-size:1.15rem}
 .clock{grid-area:clock;display:flex;align-items:flex-start;flex-direction:column;gap:.05rem}
@@ -56,7 +56,9 @@ h2{font-size:1.15rem}
 #temp{font-size:2.05rem;line-height:1.1}
 .metrics{font-size:.85rem;justify-content:start;gap:.35rem .75rem;flex-wrap:wrap}
 .forecast,.prayer-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.32rem;margin-top:.46rem}
-.prayer-list{grid-template-columns:repeat(5,minmax(2.6rem,1fr))}
+.prayers{display:flex;flex-direction:column}
+.prayer-list{flex:1;grid-template-columns:repeat(5,minmax(2.6rem,1fr));margin-top:.62rem}
+.prayer-list div{display:flex;flex-direction:column;justify-content:center}
 .forecast{border-top:1px solid #ffffff24;padding-top:.42rem}
 .forecast div,.prayer-list div{text-align:center;padding:.35rem .1rem;border-radius:.65rem;background:#ffffff08;font-size:.78rem}
 .forecast span,.prayer-list b{display:block;margin-top:.25rem}
@@ -130,9 +132,51 @@ h2{font-size:1.15rem}
 .gallery button[aria-pressed=true],.city-list [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .gallery img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:.5rem}
 .gallery span{display:block;padding:.3rem}
-.selector{display:grid;gap:.65rem}
-.selector label{display:grid;grid-template-columns:5rem minmax(0,1fr);align-items:center;gap:.5rem}
-.selector button{justify-self:end}
+#overlay.recitation-overlay{background:#06101d58}
+.recitation-overlay .panel{
+  width:min(100%,35rem);
+  max-height:76vh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  padding:1rem;
+  border-radius:1.3rem;
+  background:#111f30bf;
+  backdrop-filter:blur(20px);
+  box-shadow:0 1rem 2.8rem #02091350;
+}
+.recitation-overlay .panel>.heading{padding:.12rem .2rem .72rem;border-bottom:1px solid #ffffff22}
+.recitation-overlay #dialog-body{display:flex;flex-direction:column;gap:.65rem;min-height:0;margin-top:.65rem}
+.recitation-list{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.38rem;
+  min-height:0;
+  padding:.25rem;
+  overflow-y:auto;
+  scroll-padding-block:.25rem;
+  scrollbar-color:#ffffff57 transparent;
+  scrollbar-width:thin;
+}
+.recitation-list button{
+  display:flex;
+  align-items:center;
+  gap:.6rem;
+  min-height:2.75rem;
+  padding:.42rem .65rem;
+  border:1px solid #ffffff10;
+  border-radius:.66rem;
+  background:#ffffff0c;
+  text-align:start;
+}
+.recitation-list button[aria-current=true]{background:#4585c64a;border-color:#a6d4ff57;color:#edf7ff}
+.recitation-list button:hover,.recitation-list button:focus{background:#4585c66b}
+.recitation-list button:focus{outline-offset:-2px}
+.chapter-number{min-width:1.8rem;padding:.16rem 0;border-radius:.38rem;background:#ffffff11;color:var(--accent);text-align:center;font-size:.82rem;font-variant-numeric:tabular-nums}
+.edition-list{grid-template-columns:1fr}
+.recitation-subheading{display:flex;align-items:center;justify-content:space-between;gap:.65rem;color:var(--muted)}
+.recitation-subheading button{font-size:.84rem}
+@media(max-width:500px){.recitation-list{grid-template-columns:1fr}}
 @media(max-width:950px){
   .dashboard{
     grid-template-columns:repeat(2,minmax(0,1fr));

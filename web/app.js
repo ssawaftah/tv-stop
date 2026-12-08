@@ -155,6 +155,7 @@ function showPanel(title, opener) {
   restoreFocus = opener;
   text('dialog-title', title);
   text('dialog-body', '');
+  element('overlay').classList.remove('recitation-overlay');
   element('overlay').hidden = false;
   element('close').focus();
   return element('dialog-body');
@@ -283,32 +284,14 @@ if (tv && !dream && location.hostname === 'appassets.androidplatform.net') {
   };
 }
 
-function options(select, items, value, label) {
-  select.textContent = '';
-  items.forEach(item => {
-    const option = node('option', label(item));
-    option.value = value(item);
-    select.appendChild(option);
-  });
-}
-
-function selector(form, title, id) {
-  const label = node('label', title);
-  const select = node('select');
-  select.id = id;
-  label.appendChild(select);
-  form.appendChild(label);
-  return select;
-}
-
 function chaptersFor(moshaf) {
   const available = new Set(moshaf.surah_list.split(',').map(Number));
   return catalogue.chapters.filter(item => available.has(item.id));
 }
 
 async function showRecitationPicker(opener, chooseReader) {
-  const title = chooseReader ? 'اختيار القارئ' : 'اختيار السورة';
-  const body = showPanel(title, opener);
+  const body = showPanel(chooseReader ? 'اختيار القارئ' : 'اختيار السورة', opener);
+  element('overlay').classList.add('recitation-overlay');
   const status = node('p', 'جارٍ تحميل قائمة التلاوات…');
   status.setAttribute('role', 'status');
   body.appendChild(status);
@@ -320,86 +303,84 @@ async function showRecitationPicker(opener, chooseReader) {
     return;
   }
   status.remove();
-  const form = node('form');
-  form.className = 'selector';
-  const submit = node('button', chooseReader ? 'اختيار القارئ' : 'تشغيل السورة');
-  submit.type = 'submit';
-  if (chooseReader) {
-    fillReaderPicker(form, submit);
-  } else {
-    fillChapterPicker(form, submit);
-  }
-  form.appendChild(submit);
-  body.appendChild(form);
-  const first = form.querySelector('select');
-  if (first) first.focus();
+  if (chooseReader) renderReaderPicker(body, selectedRecitation.reader);
+  else renderChapterPicker(body);
 }
 
-function fillChapterPicker(form, submit) {
+function renderRecitationList(body, items, selectedId, choose, kind, focusId = selectedId) {
+  if (!items.length) {
+    body.appendChild(node('p', 'لا توجد خيارات متاحة.'));
+    return;
+  }
+  const list = node('div');
+  list.className = 'recitation-list ' + kind;
+  let focused;
+  items.forEach(item => {
+    const button = node('button');
+    if (kind === 'chapter-list') {
+      const number = node('span', arabic.format(item.id));
+      number.className = 'chapter-number';
+      button.appendChild(number);
+    }
+    button.appendChild(node('span', item.name));
+    if (item.id === selectedId) button.setAttribute('aria-current', 'true');
+    if (item.id === focusId) focused = button;
+    button.onclick = () => choose(item);
+    list.appendChild(button);
+  });
+  body.appendChild(list);
+  (focused || list.firstElementChild).focus();
+}
+
+function renderChapterPicker(body) {
   const reader = catalogue.readers.find(item => item.id === selectedRecitation.reader);
   const edition = reader && reader.moshaf.find(item => item.id === selectedRecitation.edition);
   if (!edition) {
-    form.appendChild(node('p', 'تعذّر العثور على مصحف القارئ الحالي.'));
-    submit.disabled = true;
+    body.appendChild(node('p', 'تعذّر العثور على مصحف القارئ الحالي.'));
     return;
   }
-  const chapter = selector(form, 'السورة', 'chapter-select');
-  options(chapter, chaptersFor(edition), item => item.id, item => item.name);
-  chapter.value = String(selectedRecitation.chapter);
-  submit.disabled = !chapter.value;
-  chapter.onchange = () => { submit.disabled = !chapter.value; };
-  form.onsubmit = event => {
-    event.preventDefault();
-    if (!chapter.value) return;
+  renderRecitationList(body, chaptersFor(edition), selectedRecitation.chapter, chapter => {
     closePanel();
-    loadTrack(reader, edition, Number(chapter.value), true);
-  };
+    loadTrack(reader, edition, chapter.id, true);
+  }, 'chapter-list');
 }
 
-function fillReaderPicker(form, submit) {
-  const reader = selector(form, 'القارئ', 'reader-select');
-  const edition = selector(form, 'المصحف', 'edition-select');
-  const note = node('p');
-  note.className = 'note';
-  note.setAttribute('role', 'status');
-  form.appendChild(note);
+function renderReaderPicker(body, focusedReader) {
+  text('dialog-title', 'اختيار القارئ');
+  body.textContent = '';
   const readers = catalogue.readers.filter(item => item.moshaf.length > 0);
-  options(reader, readers, item => item.id, item => item.name);
-  if (readers.some(item => item.id === selectedRecitation.reader)) reader.value = String(selectedRecitation.reader);
-  const chosenReader = () => readers.find(item => String(item.id) === reader.value);
-  const chosenEdition = () => chosenReader()?.moshaf.find(item => String(item.id) === edition.value);
+  renderRecitationList(body, readers, selectedRecitation.reader, reader => {
+    if (reader.moshaf.length === 1) selectReader(reader, reader.moshaf[0]);
+    else renderEditionPicker(body, reader);
+  }, 'reader-list', focusedReader);
+}
 
-  function chosenChapter(moshaf) {
-    const chapters = moshaf ? chaptersFor(moshaf) : [];
-    return chapters.find(item => item.id === selectedRecitation.chapter) || chapters[0];
+function renderEditionPicker(body, reader) {
+  text('dialog-title', 'اختيار المصحف');
+  body.textContent = '';
+  const header = node('div');
+  header.className = 'recitation-subheading';
+  header.appendChild(node('span', reader.name));
+  const back = node('button', 'عودة للقرّاء');
+  back.onclick = () => renderReaderPicker(body, reader.id);
+  header.appendChild(back);
+  body.appendChild(header);
+  const currentEdition = selectedRecitation.reader === reader.id ? selectedRecitation.edition : null;
+  renderRecitationList(body, reader.moshaf, currentEdition, edition => selectReader(reader, edition), 'edition-list');
+}
+
+function selectReader(reader, edition) {
+  const chapters = chaptersFor(edition);
+  const chapter = chapters.find(item => item.id === selectedRecitation.chapter) || chapters[0];
+  if (!chapter) {
+    const status = node('p', 'لا توجد سور متاحة لهذا المصحف.');
+    status.setAttribute('role', 'status');
+    element('dialog-body').prepend(status);
+    return;
   }
-
-  function updateNote() {
-    const chapter = chosenChapter(chosenEdition());
-    submit.disabled = !chapter;
-    note.hidden = Boolean(chapter && chapter.id === selectedRecitation.chapter);
-    note.textContent = chapter ? 'السورة الحالية غير متوفرة في هذا المصحف. سيُختار: ' + chapter.name : 'لا توجد سور متاحة لهذا المصحف.';
-  }
-
-  function updateEditions() {
-    const editions = chosenReader()?.moshaf || [];
-    options(edition, editions, item => item.id, item => item.name);
-    if (editions.some(item => item.id === selectedRecitation.edition)) edition.value = String(selectedRecitation.edition);
-    updateNote();
-  }
-
-  reader.onchange = updateEditions;
-  edition.onchange = updateNote;
-  updateEditions();
-  form.onsubmit = event => {
-    event.preventDefault();
-    const moshaf = chosenEdition();
-    const chapter = chosenChapter(moshaf);
-    if (!chapter) return;
-    const autoplay = !audio.paused;
-    closePanel();
-    loadTrack(chosenReader(), moshaf, chapter.id, autoplay);
-  };
+  const autoplay = !audio.paused;
+  closePanel();
+  loadTrack(reader, edition, chapter.id, autoplay);
 }
 
 element('surah').onclick = () => showRecitationPicker(element('surah'), false);
