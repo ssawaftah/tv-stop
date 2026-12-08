@@ -38,8 +38,8 @@ button:focus,select:focus,input:focus{outline:2px solid var(--focus);outline-off
   grid-template-areas:"clock . . ." "weather . . ." ". . . ." "prayers prayers player player";
   gap:.65rem;
 }
-.glass{background:#09132230;border:1px solid #ffffff2e;border-radius:1.26rem;padding:.72rem .94rem;min-width:0}
-@supports(backdrop-filter:blur(2px)){.dashboard .glass{backdrop-filter:blur(2px)}}
+.glass{--glass-surface:#09132230;background:var(--glass-surface);border:1px solid #ffffff2e;border-radius:1.26rem;padding:.72rem .94rem;min-width:0}
+@supports(backdrop-filter:blur(2px)){.dashboard .glass,.recitation-overlay .panel{backdrop-filter:blur(2px)}}
 .dashboard section{width:fit-content;max-width:100%;justify-self:start;text-shadow:0 1px 4px #000,0 0 14px #04101a92}
 .weather{grid-area:weather}
 .prayers{grid-area:prayers}
@@ -132,7 +132,7 @@ h2{font-size:1.15rem}
 .gallery button[aria-pressed=true],.city-list [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .gallery img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:.5rem}
 .gallery span{display:block;padding:.3rem}
-#overlay.recitation-overlay{background:#06101d58}
+#overlay.recitation-overlay{background:#06101d2b}
 .recitation-overlay .panel{
   width:min(100%,35rem);
   max-height:76vh;
@@ -140,11 +140,10 @@ h2{font-size:1.15rem}
   flex-direction:column;
   overflow:hidden;
   padding:1rem;
-  border-radius:1.3rem;
-  background:#111f30bf;
-  backdrop-filter:blur(20px);
-  box-shadow:0 1rem 2.8rem #02091350;
+  background:var(--glass-surface);
+  text-shadow:0 1px 4px #000,0 0 14px #04101a92;
 }
+.recitation-overlay button{text-shadow:inherit}
 .recitation-overlay .panel>.heading{padding:.12rem .2rem .72rem;border-bottom:1px solid #ffffff22}
 .recitation-overlay #dialog-body{display:flex;flex-direction:column;gap:.65rem;min-height:0;margin-top:.65rem}
 .recitation-list{
