@@ -15,7 +15,15 @@ const wallpaperPath = name => new URL('assets/backgrounds/' + name, document.bas
 const defaultBackground = wallpapers[2][0];
 const savedBackground = stored('background', defaultBackground);
 let background = wallpapers.some(([file]) => file === savedBackground) ? savedBackground : defaultBackground;
+const wallpaperIntervals = [10, 30, 60];
+const savedInterval = stored('background-interval', 10);
+let backgroundInterval = wallpaperIntervals.includes(savedInterval) ? savedInterval : 10;
 let rotateBackgrounds = stored('rotate-backgrounds', true) === true;
+let fitBackground = stored('fit-background', 'cover') === 'contain' ? 'contain' : 'cover';
+const wallpaper = element('wallpaper');
+const wallpaperLayers = wallpaper.querySelectorAll('img');
+let activeWallpaper = wallpaperLayers[0];
+let desiredWallpaper;
 let animateBackground = stored('animate-background', false) === true;
 let rotationTimer;
 let city = cities[stored('city', 0)] || cities[0];
@@ -128,8 +136,23 @@ async function refreshWeather() {
   }
 }
 
-function paintBackground(name) {
-  element('wallpaper').style.setProperty('--wallpaper-image', 'url(' + JSON.stringify(wallpaperPath(name)) + ')');
+async function paintBackground(name) {
+  const url = wallpaperPath(name);
+  if (desiredWallpaper === url) return;
+  desiredWallpaper = url;
+  if (activeWallpaper.src === url) return;
+  const layer = activeWallpaper === wallpaperLayers[0] ? wallpaperLayers[1] : wallpaperLayers[0];
+  layer.src = url;
+  try {
+    await layer.decode();
+  } catch (error) {
+    if (desiredWallpaper === url) desiredWallpaper = null;
+    return;
+  }
+  if (desiredWallpaper !== url || layer.src !== url) return;
+  layer.classList.add('visible');
+  activeWallpaper.classList.remove('visible');
+  activeWallpaper = layer;
 }
 
 function restartRotation() {
@@ -140,14 +163,16 @@ function restartRotation() {
     const current = wallpapers.findIndex(([file]) => file === background);
     background = wallpapers[(current + 1) % wallpapers.length][0];
     paintBackground(background);
-  }, 10000);
+  }, backgroundInterval * 1000);
 }
 
-function setRotation(enabled, file) {
+function setRotation(enabled, file, interval = backgroundInterval) {
   rotateBackgrounds = enabled;
+  backgroundInterval = interval;
   background = file;
   save('background', file);
   save('rotate-backgrounds', enabled);
+  save('background-interval', interval);
   closePanel();
 }
 
@@ -210,19 +235,41 @@ element('backgrounds').onclick = () => {
   const fixed = node('button', 'تثبيت الخلفية');
   fixed.setAttribute('aria-pressed', String(!rotateBackgrounds));
   fixed.onclick = () => setRotation(false, background);
-  const rotate = node('button', 'تبديل كل ١٠ ثوانٍ');
-  rotate.setAttribute('aria-pressed', String(rotateBackgrounds));
-  rotate.onclick = () => setRotation(true, background);
+  modes.appendChild(fixed);
+  wallpaperIntervals.forEach(seconds => {
+    const rotate = node('button', 'تبديل كل ' + arabic.format(seconds) + ' ثوانٍ');
+    if (seconds === 30) rotate.textContent = 'تبديل كل ٣٠ ثانية';
+    if (seconds === 60) rotate.textContent = 'تبديل كل دقيقة';
+    rotate.setAttribute('aria-pressed', String(rotateBackgrounds && seconds === backgroundInterval));
+    rotate.onclick = () => setRotation(true, background, seconds);
+    modes.appendChild(rotate);
+  });
+  body.appendChild(modes);
+
+  const appearance = node('div');
+  appearance.className = 'wallpaper-actions';
+  const fitButtons = [['cover', 'ملء الشاشة'], ['contain', 'عرض الصورة كاملة']].map(([fit, label]) => {
+    const button = node('button', label);
+    button.setAttribute('aria-pressed', String(fit === fitBackground));
+    button.onclick = () => {
+      fitBackground = fit;
+      wallpaper.classList.toggle('contain', fit === 'contain');
+      save('fit-background', fit);
+      fitButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    };
+    appearance.appendChild(button);
+    return button;
+  });
   const motion = node('button', 'حركة خفيفة');
   motion.setAttribute('aria-pressed', String(animateBackground));
   motion.onclick = () => {
     animateBackground = !animateBackground;
-    element('wallpaper').classList.toggle('animated', animateBackground);
+    wallpaper.classList.toggle('animated', animateBackground);
     motion.setAttribute('aria-pressed', String(animateBackground));
     save('animate-background', animateBackground);
   };
-  [fixed, rotate, motion].forEach(button => modes.appendChild(button));
-  body.appendChild(modes);
+  appearance.appendChild(motion);
+  body.appendChild(appearance);
 
   const gallery = node('div');
   gallery.className = 'gallery';
@@ -239,9 +286,9 @@ element('backgrounds').onclick = () => {
     button.onclick = () => setRotation(false, file);
     gallery.appendChild(button);
   });
-  modes.onfocusin = () => paintBackground(background);
+  modes.onfocusin = appearance.onfocusin = () => paintBackground(background);
   body.appendChild(gallery);
-  (rotateBackgrounds ? rotate : fixed).focus();
+  modes.querySelector('[aria-pressed=true]').focus();
 };
 
 element('cities').onclick = () => {
@@ -526,7 +573,8 @@ if (dream) {
 } else if (tv) {
   settingsToggle.focus();
 }
-element('wallpaper').classList.toggle('animated', animateBackground);
+wallpaper.classList.toggle('animated', animateBackground);
+wallpaper.classList.toggle('contain', fitBackground === 'contain');
 paintBackground(background);
 restartRotation();
 tick();

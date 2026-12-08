@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
 import android.view.View;
-import android.view.WindowManager;
 import android.webkit.WebView;
 
 public class Screen extends Activity {
@@ -14,7 +13,6 @@ public class Screen extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         updater = new Updater(this, state);
         dashboard = Dashboard.create(this, false, updater);
         setContentView(dashboard);

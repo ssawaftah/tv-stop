@@ -11,8 +11,8 @@ android {
         applicationId 'jo.madaba.clock'
         minSdk 21
         targetSdk 28
-        versionCode 14
-        versionName '2.10.1'
+        versionCode 15
+        versionName '2.11'
     }
 
     lint {
