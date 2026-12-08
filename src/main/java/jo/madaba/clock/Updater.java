@@ -240,7 +240,7 @@ public final class Updater {
             new File(activity.getCacheDir(), FILE_NAME).isFile()) {
             install();
         } else {
-            message("تحديث التطبيق", "يلزم السماح لساعة مادبا بتثبيت التحديث من إعدادات Android.");
+            message("تحديث التطبيق", "يلزم السماح لتطبيق HOME بتثبيت التحديث من إعدادات Android.");
         }
     }
 

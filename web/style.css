@@ -5,6 +5,7 @@ body{margin:0;min-height:100vh}
 #wallpaper{position:fixed;inset:0;background:#102932 center/cover no-repeat;z-index:-1}
 #wallpaper:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#03101a24,transparent 36%,transparent 60%,#030b1557)}
 main{min-height:100vh;padding:3vh 3vw 3.4vh;display:flex;flex-direction:column}
+.credit{margin-top:.42rem;text-align:center;color:#f7fbff;font-size:.76rem;text-shadow:0 1px 4px #000}
 #settings{position:relative;align-self:flex-start;z-index:1;margin-bottom:.42rem}
 #settings-toggle{display:grid;place-items:center;width:2.9rem;height:2.9rem;padding:0}
 .menu-icon,.menu-icon:before,.menu-icon:after{width:1.12rem;height:2px;border-radius:2px;background:currentColor}

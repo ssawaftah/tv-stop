@@ -1,4 +1,4 @@
-# ساعة مادبا
+# HOME
 
 واجهة عربية أفقية لتلفاز Android. تعرض الساعة والطقس ومواقيت الصلاة، وتتيح اختيار خلفية محلية والاستماع إلى تلاوات القرآن.
 
@@ -28,7 +28,7 @@
 لنشر تحديث:
 
 1. ارفع `versionCode` في `build.gradle` واضبط اسم النسخة `versionName`.
-2. ابنِ النسخة عبر `gradle assembleRelease` وحاذِ ملف APK باستخدام `zipalign` إن لزم، ثم وقّعه باستخدام `apksigner` ومفتاح إصدار ساعة مادبا نفسه. تحقّق من التوقيع باستخدام `apksigner verify --print-certs`.
+2. ابنِ النسخة عبر `gradle assembleRelease` وحاذِ ملف APK باستخدام `zipalign` إن لزم، ثم وقّعه باستخدام `apksigner` ومفتاح الإصدار نفسه. تحقّق من التوقيع باستخدام `apksigner verify --print-certs`.
 3. انشر الملف باسم `MadabaClock.apk` في [GitHub Releases](https://github.com/ssawaftah/tv-stop/releases). استخدم وسمًا من صيغة `v<versionCode>` مثل `v3` للإصدار 2.1، واجعل الإصدار مستقرًا وأحدث إصدار. تحقّق من مطابقة GitHub digest للملف. عند تعذّر رفع المرفقات، ضع الملف في `releases/MadabaClock.apk` مع `releases/update.json` الذي يحتوي `versionCode` و`sha256` و`size` بالبايت، ثم أنشئ الإصدار من الوسم الذي يحتوي الملفين.
 
 احتفظ بمفتاح الإصدار وكلمة مروره في تخزين خاص. لا تضعهما في المستودع أو في ملفات الإصدار.
