@@ -9,7 +9,7 @@
 <script src="web/app.js" defer></script>
 </head>
 <body>
-<div id="wallpaper" aria-hidden="true"></div>
+<div id="wallpaper" aria-hidden="true"><video id="wallpaper-video" muted loop playsinline hidden></video></div>
 <main>
 <header id="settings">
   <button id="settings-toggle" aria-label="القائمة" aria-expanded="false" aria-controls="settings-menu">
@@ -23,6 +23,7 @@
   </nav>
 </header>
 <div class="dashboard">
+  <div id="youtube-player" hidden></div>
   <section class="glass clock" aria-label="الوقت والتاريخ">
     <div class="caption" id="place">مادبا، الأردن</div>
     <time id="clock" dir="ltr">--:--</time>

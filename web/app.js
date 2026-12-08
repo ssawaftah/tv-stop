@@ -12,7 +12,13 @@ const wallpapers = [
   ['IMG_3391.jpeg', 'تخييم تحت النجوم']
 ];
 const wallpaperPath = name => 'assets/backgrounds/' + name;
-let background = wallpapers.some(item => item[0] === stored('background', '')) ? stored('background', '') : wallpapers[2][0];
+const defaultBackground = wallpapers[2][0];
+const cloudConfig = 'https://raw.githubusercontent.com/ssawaftah/tv-stop/main/web/backgrounds.json';
+let background = stored('background', defaultBackground);
+let cloudBackgrounds = [];
+let backgroundRequest;
+const backgroundVideo = element('wallpaper-video');
+const youtubePlayer = element('youtube-player');
 let city = cities[stored('city', 0)] || cities[0];
 let weatherSequence = 0;
 let prayerDay = '';
@@ -23,7 +29,8 @@ let onClose;
 let catalogue;
 let track;
 const defaultRecitation = { reader: 92, edition: 92, chapter: 1 };
-const fatihaVerses = [1, 2, 3, 4, 5, 6, 7];
+const defaultReader = { id: 92, name: 'ياسر الدوسري' };
+const defaultEdition = { id: 92, server: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/' };
 const audio = element('audio');
 const playButton = element('play');
 const seek = element('seek');
@@ -123,9 +130,100 @@ async function refreshWeather() {
   }
 }
 
-function paintBackground(name) {
-  element('wallpaper').style.backgroundImage = 'url("' + wallpaperPath(name) + '")';
+function cleanUrl(input) {
+  try {
+    const url = new URL(input);
+    return url.protocol === 'https:' && !url.username && !url.password ? url : null;
+  } catch (error) {
+    return null;
+  }
 }
+
+function parseBackgrounds(items) {
+  if (!Array.isArray(items)) throw new Error('Invalid background list');
+  const ids = new Set();
+  const result = [];
+  items.slice(0, 40).forEach(item => {
+    if (!item || typeof item.id !== 'string' || !/^[a-z0-9-]{1,50}$/.test(item.id) ||
+        ids.has(item.id) || typeof item.title !== 'string' || !item.title.trim()) return;
+    const url = cleanUrl(item.url);
+    if (!url || !['image', 'video', 'youtube'].includes(item.type)) return;
+    const entry = { id: item.id, label: item.title.trim().slice(0, 80), type: item.type, url: url.href };
+    if (entry.type === 'youtube') {
+      const shortLink = url.hostname === 'youtu.be';
+      const watchLink = ['www.youtube.com', 'youtube.com'].includes(url.hostname) && url.pathname === '/watch';
+      const videoId = shortLink ? url.pathname.slice(1) : watchLink ? url.searchParams.get('v') : '';
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId || '')) return;
+      entry.videoId = videoId;
+    } else if (entry.type === 'video') {
+      if (!/\.mp4$/i.test(url.pathname)) return;
+      const poster = cleanUrl(item.poster);
+      if (poster) entry.poster = poster.href;
+    }
+    ids.add(item.id);
+    result.push(entry);
+  });
+  return result;
+}
+
+function acceptBackgrounds(items) {
+  cloudBackgrounds = parseBackgrounds(items);
+  paintBackground(background, true);
+}
+
+function refreshBackgrounds() {
+  if (backgroundRequest) return backgroundRequest;
+  backgroundRequest = json(cloudConfig).then(items => {
+    acceptBackgrounds(items);
+    save('cloud-backgrounds', items);
+  }).catch(() => {}).finally(() => { backgroundRequest = null; });
+  return backgroundRequest;
+}
+
+function mediaBackground(entry) {
+  const showVideo = entry && entry.type === 'video';
+  if (showVideo) {
+    if (backgroundVideo.src !== entry.url) backgroundVideo.src = entry.url;
+    backgroundVideo.hidden = false;
+    backgroundVideo.play().catch(() => { backgroundVideo.hidden = true; });
+  } else if (backgroundVideo.hasAttribute('src')) {
+    backgroundVideo.pause();
+    backgroundVideo.removeAttribute('src');
+    backgroundVideo.load();
+    backgroundVideo.hidden = true;
+  }
+  const showYoutube = entry && entry.type === 'youtube';
+  if (showYoutube) {
+    if (youtubePlayer.dataset.id !== entry.videoId) {
+      const frame = node('iframe');
+      const id = entry.videoId;
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1&loop=1&playlist=' + id;
+      frame.title = entry.label;
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+      youtubePlayer.textContent = '';
+      youtubePlayer.appendChild(frame);
+      youtubePlayer.dataset.id = id;
+    }
+    youtubePlayer.hidden = false;
+  } else if (!youtubePlayer.hidden) {
+    youtubePlayer.hidden = true;
+    youtubePlayer.textContent = '';
+    delete youtubePlayer.dataset.id;
+  }
+}
+
+function paintBackground(name, playMedia) {
+  const local = wallpapers.find(item => item[0] === name);
+  const entry = cloudBackgrounds.find(item => item.id === name);
+  const image = local ? wallpaperPath(local[0]) :
+    (entry && (entry.type === 'image' ? entry.url : entry.poster)) || wallpaperPath(defaultBackground);
+  element('wallpaper').style.backgroundImage = 'url(' + JSON.stringify(image) + ')';
+  mediaBackground(playMedia && element('overlay').hidden && element('settings-menu').hidden ? entry : null);
+}
+
+backgroundVideo.addEventListener('error', () => { backgroundVideo.hidden = true; });
 
 function showPanel(title, opener, cleanup) {
   restoreFocus = opener;
@@ -133,6 +231,7 @@ function showPanel(title, opener, cleanup) {
   text('dialog-title', title);
   text('dialog-body', '');
   element('overlay').hidden = false;
+  mediaBackground(null);
   element('close').focus();
   return element('dialog-body');
 }
@@ -141,6 +240,7 @@ function closePanel() {
   if (element('overlay').hidden) return false;
   element('overlay').hidden = true;
   if (onClose) onClose();
+  paintBackground(background, true);
   if (restoreFocus) restoreFocus.focus();
   return true;
 }
@@ -153,6 +253,7 @@ function closeMenu() {
   if (settingsMenu.hidden) return false;
   settingsMenu.hidden = true;
   settingsToggle.setAttribute('aria-expanded', 'false');
+  paintBackground(background, true);
   settingsToggle.focus();
   return true;
 }
@@ -166,6 +267,7 @@ window.dismissTvPanel = dismissPanel;
 settingsToggle.onclick = () => {
   if (closeMenu()) return;
   settingsMenu.hidden = false;
+  mediaBackground(null);
   settingsToggle.setAttribute('aria-expanded', 'true');
   element('backgrounds').focus();
 };
@@ -177,28 +279,39 @@ document.addEventListener('click', event => {
 
 element('backgrounds').onclick = () => {
   closeMenu();
-  const body = showPanel('الخلفيات', settingsToggle, () => paintBackground(background));
+  const body = showPanel('الخلفيات', settingsToggle);
   const gallery = node('div');
   gallery.className = 'gallery';
-  wallpapers.forEach(([file, label]) => {
+  const entries = cloudBackgrounds.concat(wallpapers.map(([file, label]) => ({
+    id: file, label, type: 'image', url: wallpaperPath(file)
+  })));
+  entries.forEach(entry => {
     const button = node('button');
-    const image = node('img');
-    image.src = wallpaperPath(file);
-    image.alt = '';
-    button.appendChild(image);
-    button.appendChild(node('span', label));
-    button.setAttribute('aria-pressed', String(file === background));
-    button.onfocus = () => paintBackground(file);
-    button.onmouseenter = () => paintBackground(file);
+    const thumbnail = entry.type === 'image' ? entry.url : entry.poster;
+    if (thumbnail) {
+      const image = node('img');
+      image.src = thumbnail;
+      image.alt = '';
+      button.appendChild(image);
+    } else {
+      const preview = node('span', '▶');
+      preview.className = 'media-preview';
+      preview.setAttribute('aria-hidden', 'true');
+      button.appendChild(preview);
+    }
+    button.appendChild(node('span', entry.label));
+    button.setAttribute('aria-pressed', String(entry.id === background));
+    button.onfocus = () => paintBackground(entry.id, false);
+    button.onmouseenter = () => paintBackground(entry.id, false);
     button.onclick = () => {
-      background = file;
-      save('background', file);
+      background = entry.id;
+      save('background', entry.id);
       closePanel();
     };
     gallery.appendChild(button);
   });
   body.appendChild(gallery);
-  gallery.querySelector('[aria-pressed=true]').focus();
+  (gallery.querySelector('[aria-pressed=true]') || gallery.firstElementChild).focus();
 };
 
 element('cities').onclick = () => {
@@ -233,11 +346,11 @@ element('fullscreen').onclick = () => {
 };
 document.addEventListener('fullscreenchange', updateFullscreen);
 element('fullscreen').hidden = tv || !document.fullscreenEnabled;
-if (tv && !dream && window.MadabaUpdate) {
+if (tv && !dream && location.hostname === 'appassets.androidplatform.net') {
   element('update').hidden = false;
   element('update').onclick = () => {
     closeMenu();
-    window.MadabaUpdate.check();
+    location.href = '/check-update';
   };
 }
 
@@ -326,15 +439,13 @@ function startAudio() {
   });
 }
 
-function showTrack(items, index, playItem, title, reader, unit, url, autoplay) {
+function showTrack(items, index, playItem, title, reader, url, autoplay) {
   audio.src = url;
   track = { items, index, playItem };
   text('surah', title);
   text('reciter', reader);
   element('previous').disabled = index === 0;
   element('next-track').disabled = index === items.length - 1;
-  element('previous').setAttribute('aria-label', unit === 'verse' ? 'الآية السابقة' : 'السورة السابقة');
-  element('next-track').setAttribute('aria-label', unit === 'verse' ? 'الآية التالية' : 'السورة التالية');
   playButton.disabled = false;
   setAudioStatus('');
   updateTimeline();
@@ -353,13 +464,25 @@ function loadTrack(reader, edition, chapter, autoplay) {
     return;
   }
   const playChapter = (item, shouldPlay) => loadTrack(reader, edition, item.id, shouldPlay);
-  showTrack(chapters, index, playChapter, chapters[index].name, reader.name, 'chapter', url, autoplay);
+  showTrack(chapters, index, playChapter, chapters[index].name, reader.name, url, autoplay);
   save('last-track', { reader: reader.id, edition: edition.id, chapter });
 }
 
-function loadFatihaVerse(verse, autoplay) {
-  const url = 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001' + String(verse).padStart(3, '0') + '.mp3';
-  showTrack(fatihaVerses, verse - 1, loadFatihaVerse, 'الفاتحة · الآية ' + arabic.format(verse), 'ياسر الدوسري', 'verse', url, autoplay);
+function loadDefaultRecitation() {
+  const fatiha = { id: 1, name: 'الفاتحة' };
+  const loadChapter = (chapter, autoplay) => {
+    if (chapter.id === 1) {
+      showTrack([fatiha, { id: 2 }], 0, loadChapter, fatiha.name, defaultReader.name, trackUrl(defaultEdition, 1), autoplay);
+      return;
+    }
+    getQuran().then(data => {
+      catalogue = data;
+      const reader = catalogue.readers.find(item => item.id === defaultReader.id);
+      const edition = reader && reader.moshaf.find(item => item.id === defaultEdition.id);
+      if (edition && track && track.playItem === loadChapter) loadTrack(reader, edition, chapter.id, autoplay);
+    }).catch(() => setAudioStatus('تعذّر تحميل السورة التالية.'));
+  };
+  loadChapter(fatiha, false);
 }
 
 function stepTrack(direction) {
@@ -404,7 +527,7 @@ document.addEventListener('keydown', event => {
   let root = document.querySelector('main');
   if (!overlay.hidden) root = overlay;
   else if (!settingsMenu.hidden) root = settings;
-  const buttons = Array.from(root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')).filter(item => item.getClientRects().length);
+  const buttons = Array.from(root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled), #youtube-player iframe')).filter(item => item.getClientRects().length);
   const active = document.activeElement;
   if (event.key === 'Tab' && root !== document.querySelector('main')) {
     if ((!event.shiftKey && active === buttons[buttons.length - 1]) || (event.shiftKey && active === buttons[0])) {
@@ -436,14 +559,22 @@ document.addEventListener('keydown', event => {
   if (best) best.focus();
 });
 
-loadFatihaVerse(1, false);
+loadDefaultRecitation();
 if (dream) {
   settings.hidden = true;
   playButton.focus();
 } else if (tv) {
   settingsToggle.focus();
 }
-paintBackground(background);
+paintBackground(background, true);
+const cachedBackgrounds = stored('cloud-backgrounds', null);
+if (Array.isArray(cachedBackgrounds)) {
+  acceptBackgrounds(cachedBackgrounds);
+  refreshBackgrounds();
+} else {
+  json('web/backgrounds.json').then(acceptBackgrounds).catch(() => {}).then(refreshBackgrounds);
+}
+setInterval(refreshBackgrounds, 15 * 60000);
 tick();
 refreshWeather();
 setInterval(tick, 1000);

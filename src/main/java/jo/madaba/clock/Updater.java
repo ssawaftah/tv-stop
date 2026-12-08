@@ -9,7 +9,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.webkit.JavascriptInterface;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -41,11 +40,6 @@ public final class Updater {
     Updater(Screen activity, Bundle state) {
         this.activity = activity;
         waitingForPermission = state != null && state.getBoolean("update-permission");
-    }
-
-    @JavascriptInterface
-    public void check() {
-        activity.runOnUiThread(() -> check(true));
     }
 
     void check(boolean manual) {
