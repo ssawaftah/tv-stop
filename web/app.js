@@ -26,7 +26,7 @@ let tomorrowFajr = 0;
 let restoreFocus;
 let catalogue;
 let track;
-const defaultRecitation = { reader: 92, edition: 92, chapter: 1 };
+let selectedRecitation = { reader: 92, edition: 92, chapter: 1 };
 const defaultReader = { id: 92, name: 'ياسر الدوسري' };
 const defaultEdition = { id: 92, server: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/' };
 const audio = element('audio');
@@ -306,8 +306,9 @@ function chaptersFor(moshaf) {
   return catalogue.chapters.filter(item => available.has(item.id));
 }
 
-element('library').onclick = async () => {
-  const body = showPanel('القرّاء والسور', element('library'));
+async function showRecitationPicker(opener, chooseReader) {
+  const title = chooseReader ? 'اختيار القارئ' : 'اختيار السورة';
+  const body = showPanel(title, opener);
   const status = node('p', 'جارٍ تحميل قائمة التلاوات…');
   status.setAttribute('role', 'status');
   body.appendChild(status);
@@ -321,40 +322,88 @@ element('library').onclick = async () => {
   status.remove();
   const form = node('form');
   form.className = 'selector';
-  const reader = selector(form, 'القارئ', 'reader-select');
-  const edition = selector(form, 'المصحف', 'edition-select');
-  const chapter = selector(form, 'السورة', 'chapter-select');
-  const submit = node('button', 'تشغيل التلاوة');
+  const submit = node('button', chooseReader ? 'اختيار القارئ' : 'تشغيل السورة');
   submit.type = 'submit';
+  if (chooseReader) {
+    fillReaderPicker(form, submit);
+  } else {
+    fillChapterPicker(form, submit);
+  }
   form.appendChild(submit);
-  const readers = catalogue.readers.filter(item => item.moshaf.length > 0);
-  options(reader, readers, item => item.id, item => item.name);
-  const chosenReader = () => readers.find(item => String(item.id) === reader.value);
-  const chosenEdition = () => chosenReader().moshaf.find(item => String(item.id) === edition.value);
-  function updateChapters(preferred) {
-    options(chapter, chaptersFor(chosenEdition()), item => item.id, item => item.name);
-    if (Array.from(chapter.options).some(item => item.value === String(preferred))) chapter.value = String(preferred);
-    submit.disabled = !chapter.value;
+  body.appendChild(form);
+  const first = form.querySelector('select');
+  if (first) first.focus();
+}
+
+function fillChapterPicker(form, submit) {
+  const reader = catalogue.readers.find(item => item.id === selectedRecitation.reader);
+  const edition = reader && reader.moshaf.find(item => item.id === selectedRecitation.edition);
+  if (!edition) {
+    form.appendChild(node('p', 'تعذّر العثور على مصحف القارئ الحالي.'));
+    submit.disabled = true;
+    return;
   }
-  function updateEditions(preferred, preferredChapter) {
-    options(edition, chosenReader().moshaf, item => item.id, item => item.name);
-    if (Array.from(edition.options).some(item => item.value === String(preferred))) edition.value = String(preferred);
-    updateChapters(preferredChapter);
-  }
-  const saved = stored('last-track', defaultRecitation);
-  if (readers.some(item => item.id === saved.reader)) reader.value = String(saved.reader);
-  updateEditions(saved.edition, saved.chapter);
-  reader.onchange = () => updateEditions();
-  edition.onchange = () => updateChapters();
+  const chapter = selector(form, 'السورة', 'chapter-select');
+  options(chapter, chaptersFor(edition), item => item.id, item => item.name);
+  chapter.value = String(selectedRecitation.chapter);
+  submit.disabled = !chapter.value;
+  chapter.onchange = () => { submit.disabled = !chapter.value; };
   form.onsubmit = event => {
     event.preventDefault();
     if (!chapter.value) return;
     closePanel();
-    loadTrack(chosenReader(), chosenEdition(), Number(chapter.value), true);
+    loadTrack(reader, edition, Number(chapter.value), true);
   };
-  body.appendChild(form);
-  reader.focus();
-};
+}
+
+function fillReaderPicker(form, submit) {
+  const reader = selector(form, 'القارئ', 'reader-select');
+  const edition = selector(form, 'المصحف', 'edition-select');
+  const note = node('p');
+  note.className = 'note';
+  note.setAttribute('role', 'status');
+  form.appendChild(note);
+  const readers = catalogue.readers.filter(item => item.moshaf.length > 0);
+  options(reader, readers, item => item.id, item => item.name);
+  if (readers.some(item => item.id === selectedRecitation.reader)) reader.value = String(selectedRecitation.reader);
+  const chosenReader = () => readers.find(item => String(item.id) === reader.value);
+  const chosenEdition = () => chosenReader()?.moshaf.find(item => String(item.id) === edition.value);
+
+  function chosenChapter(moshaf) {
+    const chapters = moshaf ? chaptersFor(moshaf) : [];
+    return chapters.find(item => item.id === selectedRecitation.chapter) || chapters[0];
+  }
+
+  function updateNote() {
+    const chapter = chosenChapter(chosenEdition());
+    submit.disabled = !chapter;
+    note.hidden = Boolean(chapter && chapter.id === selectedRecitation.chapter);
+    note.textContent = chapter ? 'السورة الحالية غير متوفرة في هذا المصحف. سيُختار: ' + chapter.name : 'لا توجد سور متاحة لهذا المصحف.';
+  }
+
+  function updateEditions() {
+    const editions = chosenReader()?.moshaf || [];
+    options(edition, editions, item => item.id, item => item.name);
+    if (editions.some(item => item.id === selectedRecitation.edition)) edition.value = String(selectedRecitation.edition);
+    updateNote();
+  }
+
+  reader.onchange = updateEditions;
+  edition.onchange = updateNote;
+  updateEditions();
+  form.onsubmit = event => {
+    event.preventDefault();
+    const moshaf = chosenEdition();
+    const chapter = chosenChapter(moshaf);
+    if (!chapter) return;
+    const autoplay = !audio.paused;
+    closePanel();
+    loadTrack(chosenReader(), moshaf, chapter.id, autoplay);
+  };
+}
+
+element('surah').onclick = () => showRecitationPicker(element('surah'), false);
+element('reciter').onclick = () => showRecitationPicker(element('reciter'), true);
 
 function setAudioStatus(message) {
   audioStatus.textContent = message;
@@ -394,7 +443,7 @@ function loadTrack(reader, edition, chapter, autoplay) {
   }
   const playChapter = (item, shouldPlay) => loadTrack(reader, edition, item.id, shouldPlay);
   showTrack(chapters, index, playChapter, chapters[index].name, reader.name, url, autoplay);
-  save('last-track', { reader: reader.id, edition: edition.id, chapter });
+  selectedRecitation = { reader: reader.id, edition: edition.id, chapter };
 }
 
 function loadDefaultRecitation() {

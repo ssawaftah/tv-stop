@@ -39,10 +39,13 @@
     <div id="prayers" class="prayer-list"></div>
   </section>
   <section class="glass player" aria-label="مشغّل القرآن">
-    <div class="heading"><h2>تلاوة القرآن</h2><button id="library">القرّاء والسور</button></div>
+    <h2>تلاوة القرآن</h2>
     <div class="track">
       <div class="art" aria-hidden="true">۞</div>
-      <div class="track-info"><strong id="surah">اختر سورة</strong><div id="reciter"></div></div>
+      <div class="track-info">
+        <button id="surah" aria-haspopup="dialog">اختر سورة</button>
+        <button id="reciter" aria-haspopup="dialog">اختر قارئًا</button>
+      </div>
       <div class="transport" dir="ltr">
         <button id="previous" aria-label="السورة السابقة" disabled><span class="media-icon" aria-hidden="true"></span></button>
         <button id="play" aria-label="تشغيل" disabled><span class="media-icon" aria-hidden="true"></span></button>
