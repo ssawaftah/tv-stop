@@ -13,19 +13,17 @@ const wallpapers = [
 ];
 const wallpaperPath = name => 'assets/backgrounds/' + name;
 const defaultBackground = wallpapers[2][0];
-const cloudConfig = 'https://raw.githubusercontent.com/ssawaftah/tv-stop/main/web/backgrounds.json';
-let background = stored('background', defaultBackground);
-let cloudBackgrounds = [];
-let backgroundRequest;
-const backgroundVideo = element('wallpaper-video');
-const youtubePlayer = element('youtube-player');
+const savedBackground = stored('background', defaultBackground);
+let background = wallpapers.some(([file]) => file === savedBackground) ? savedBackground : defaultBackground;
+let rotateBackgrounds = stored('rotate-backgrounds', true) === true;
+let animateBackground = stored('animate-background', false) === true;
+let rotationTimer;
 let city = cities[stored('city', 0)] || cities[0];
 let weatherSequence = 0;
 let prayerDay = '';
 let prayerTimes = [];
 let tomorrowFajr = 0;
 let restoreFocus;
-let onClose;
 let catalogue;
 let track;
 const defaultRecitation = { reader: 92, edition: 92, chapter: 1 };
@@ -130,108 +128,34 @@ async function refreshWeather() {
   }
 }
 
-function cleanUrl(input) {
-  try {
-    const url = new URL(input);
-    return url.protocol === 'https:' && !url.username && !url.password ? url : null;
-  } catch (error) {
-    return null;
-  }
+function paintBackground(name) {
+  element('wallpaper').style.setProperty('--wallpaper-image', 'url(' + JSON.stringify(wallpaperPath(name)) + ')');
 }
 
-function parseBackgrounds(items) {
-  if (!Array.isArray(items)) throw new Error('Invalid background list');
-  const ids = new Set();
-  const result = [];
-  items.slice(0, 40).forEach(item => {
-    if (!item || typeof item.id !== 'string' || !/^[a-z0-9-]{1,50}$/.test(item.id) ||
-        ids.has(item.id) || typeof item.title !== 'string' || !item.title.trim()) return;
-    const url = cleanUrl(item.url);
-    if (!url || !['image', 'video', 'youtube'].includes(item.type)) return;
-    const entry = { id: item.id, label: item.title.trim().slice(0, 80), type: item.type, url: url.href };
-    if (entry.type === 'youtube') {
-      const shortLink = url.hostname === 'youtu.be';
-      const watchLink = ['www.youtube.com', 'youtube.com'].includes(url.hostname) && url.pathname === '/watch';
-      const videoId = shortLink ? url.pathname.slice(1) : watchLink ? url.searchParams.get('v') : '';
-      if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId || '')) return;
-      entry.videoId = videoId;
-    } else if (entry.type === 'video') {
-      if (!/\.mp4$/i.test(url.pathname)) return;
-      const poster = cleanUrl(item.poster);
-      if (poster) entry.poster = poster.href;
-    }
-    ids.add(item.id);
-    result.push(entry);
-  });
-  return result;
+function restartRotation() {
+  clearInterval(rotationTimer);
+  if (!rotateBackgrounds) return;
+  rotationTimer = setInterval(() => {
+    if (document.hidden || !element('overlay').hidden || !settingsMenu.hidden) return;
+    const current = wallpapers.findIndex(([file]) => file === background);
+    background = wallpapers[(current + 1) % wallpapers.length][0];
+    paintBackground(background);
+  }, 10000);
 }
 
-function acceptBackgrounds(items) {
-  cloudBackgrounds = parseBackgrounds(items);
-  paintBackground(background, true);
+function setRotation(enabled, file) {
+  rotateBackgrounds = enabled;
+  background = file;
+  save('background', file);
+  save('rotate-backgrounds', enabled);
+  closePanel();
 }
 
-function refreshBackgrounds() {
-  if (backgroundRequest) return backgroundRequest;
-  backgroundRequest = json(cloudConfig).then(items => {
-    acceptBackgrounds(items);
-    save('cloud-backgrounds', items);
-  }).catch(() => {}).finally(() => { backgroundRequest = null; });
-  return backgroundRequest;
-}
-
-function mediaBackground(entry) {
-  const showVideo = entry && entry.type === 'video';
-  if (showVideo) {
-    if (backgroundVideo.src !== entry.url) backgroundVideo.src = entry.url;
-    backgroundVideo.hidden = false;
-    backgroundVideo.play().catch(() => { backgroundVideo.hidden = true; });
-  } else if (backgroundVideo.hasAttribute('src')) {
-    backgroundVideo.pause();
-    backgroundVideo.removeAttribute('src');
-    backgroundVideo.load();
-    backgroundVideo.hidden = true;
-  }
-  const showYoutube = entry && entry.type === 'youtube';
-  if (showYoutube) {
-    if (youtubePlayer.dataset.id !== entry.videoId) {
-      const frame = node('iframe');
-      const id = entry.videoId;
-      frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1&loop=1&playlist=' + id;
-      frame.title = entry.label;
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture';
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
-      youtubePlayer.textContent = '';
-      youtubePlayer.appendChild(frame);
-      youtubePlayer.dataset.id = id;
-    }
-    youtubePlayer.hidden = false;
-  } else if (!youtubePlayer.hidden) {
-    youtubePlayer.hidden = true;
-    youtubePlayer.textContent = '';
-    delete youtubePlayer.dataset.id;
-  }
-}
-
-function paintBackground(name, playMedia) {
-  const local = wallpapers.find(item => item[0] === name);
-  const entry = cloudBackgrounds.find(item => item.id === name);
-  const image = local ? wallpaperPath(local[0]) :
-    (entry && (entry.type === 'image' ? entry.url : entry.poster)) || wallpaperPath(defaultBackground);
-  element('wallpaper').style.backgroundImage = 'url(' + JSON.stringify(image) + ')';
-  mediaBackground(playMedia && element('overlay').hidden && element('settings-menu').hidden ? entry : null);
-}
-
-backgroundVideo.addEventListener('error', () => { backgroundVideo.hidden = true; });
-
-function showPanel(title, opener, cleanup) {
+function showPanel(title, opener) {
   restoreFocus = opener;
-  onClose = cleanup;
   text('dialog-title', title);
   text('dialog-body', '');
   element('overlay').hidden = false;
-  mediaBackground(null);
   element('close').focus();
   return element('dialog-body');
 }
@@ -239,8 +163,8 @@ function showPanel(title, opener, cleanup) {
 function closePanel() {
   if (element('overlay').hidden) return false;
   element('overlay').hidden = true;
-  if (onClose) onClose();
-  paintBackground(background, true);
+  paintBackground(background);
+  restartRotation();
   if (restoreFocus) restoreFocus.focus();
   return true;
 }
@@ -253,7 +177,8 @@ function closeMenu() {
   if (settingsMenu.hidden) return false;
   settingsMenu.hidden = true;
   settingsToggle.setAttribute('aria-expanded', 'false');
-  paintBackground(background, true);
+  paintBackground(background);
+  restartRotation();
   settingsToggle.focus();
   return true;
 }
@@ -267,7 +192,6 @@ window.dismissTvPanel = dismissPanel;
 settingsToggle.onclick = () => {
   if (closeMenu()) return;
   settingsMenu.hidden = false;
-  mediaBackground(null);
   settingsToggle.setAttribute('aria-expanded', 'true');
   element('backgrounds').focus();
 };
@@ -280,38 +204,43 @@ document.addEventListener('click', event => {
 element('backgrounds').onclick = () => {
   closeMenu();
   const body = showPanel('الخلفيات', settingsToggle);
+  const modes = node('div');
+  modes.className = 'wallpaper-actions';
+  const fixed = node('button', 'تثبيت الخلفية');
+  fixed.setAttribute('aria-pressed', String(!rotateBackgrounds));
+  fixed.onclick = () => setRotation(false, background);
+  const rotate = node('button', 'تبديل كل ١٠ ثوانٍ');
+  rotate.setAttribute('aria-pressed', String(rotateBackgrounds));
+  rotate.onclick = () => setRotation(true, background);
+  const motion = node('button', 'حركة خفيفة');
+  motion.setAttribute('aria-pressed', String(animateBackground));
+  motion.onclick = () => {
+    animateBackground = !animateBackground;
+    element('wallpaper').classList.toggle('animated', animateBackground);
+    motion.setAttribute('aria-pressed', String(animateBackground));
+    save('animate-background', animateBackground);
+  };
+  [fixed, rotate, motion].forEach(button => modes.appendChild(button));
+  body.appendChild(modes);
+
   const gallery = node('div');
   gallery.className = 'gallery';
-  const entries = cloudBackgrounds.concat(wallpapers.map(([file, label]) => ({
-    id: file, label, type: 'image', url: wallpaperPath(file)
-  })));
-  entries.forEach(entry => {
+  wallpapers.forEach(([file, label]) => {
     const button = node('button');
-    const thumbnail = entry.type === 'image' ? entry.url : entry.poster;
-    if (thumbnail) {
-      const image = node('img');
-      image.src = thumbnail;
-      image.alt = '';
-      button.appendChild(image);
-    } else {
-      const preview = node('span', '▶');
-      preview.className = 'media-preview';
-      preview.setAttribute('aria-hidden', 'true');
-      button.appendChild(preview);
-    }
-    button.appendChild(node('span', entry.label));
-    button.setAttribute('aria-pressed', String(entry.id === background));
-    button.onfocus = () => paintBackground(entry.id, false);
-    button.onmouseenter = () => paintBackground(entry.id, false);
-    button.onclick = () => {
-      background = entry.id;
-      save('background', entry.id);
-      closePanel();
-    };
+    const image = node('img');
+    image.src = wallpaperPath(file);
+    image.alt = '';
+    button.appendChild(image);
+    button.appendChild(node('span', label));
+    button.setAttribute('aria-pressed', String(file === background));
+    button.onfocus = () => paintBackground(file);
+    button.onmouseenter = () => paintBackground(file);
+    button.onclick = () => setRotation(false, file);
     gallery.appendChild(button);
   });
+  modes.onfocusin = () => paintBackground(background);
   body.appendChild(gallery);
-  (gallery.querySelector('[aria-pressed=true]') || gallery.firstElementChild).focus();
+  (rotateBackgrounds ? rotate : fixed).focus();
 };
 
 element('cities').onclick = () => {
@@ -527,7 +456,7 @@ document.addEventListener('keydown', event => {
   let root = document.querySelector('main');
   if (!overlay.hidden) root = overlay;
   else if (!settingsMenu.hidden) root = settings;
-  const buttons = Array.from(root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled), #youtube-player iframe')).filter(item => item.getClientRects().length);
+  const buttons = Array.from(root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')).filter(item => item.getClientRects().length);
   const active = document.activeElement;
   if (event.key === 'Tab' && root !== document.querySelector('main')) {
     if ((!event.shiftKey && active === buttons[buttons.length - 1]) || (event.shiftKey && active === buttons[0])) {
@@ -566,15 +495,9 @@ if (dream) {
 } else if (tv) {
   settingsToggle.focus();
 }
-paintBackground(background, true);
-const cachedBackgrounds = stored('cloud-backgrounds', null);
-if (Array.isArray(cachedBackgrounds)) {
-  acceptBackgrounds(cachedBackgrounds);
-  refreshBackgrounds();
-} else {
-  json('web/backgrounds.json').then(acceptBackgrounds).catch(() => {}).then(refreshBackgrounds);
-}
-setInterval(refreshBackgrounds, 15 * 60000);
+element('wallpaper').classList.toggle('animated', animateBackground);
+paintBackground(background);
+restartRotation();
 tick();
 refreshWeather();
 setInterval(tick, 1000);
