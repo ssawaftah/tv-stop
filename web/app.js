@@ -143,11 +143,39 @@ function closePanel() {
   return true;
 }
 
+const settings = element('settings');
+const settingsToggle = element('settings-toggle');
+const settingsMenu = element('settings-menu');
+
+function closeMenu() {
+  if (settingsMenu.hidden) return false;
+  settingsMenu.hidden = true;
+  settingsToggle.setAttribute('aria-expanded', 'false');
+  settingsToggle.focus();
+  return true;
+}
+
+function dismissPanel() {
+  return closePanel() || closeMenu();
+}
+
 element('close').onclick = closePanel;
-window.dismissTvPanel = closePanel;
+window.dismissTvPanel = dismissPanel;
+settingsToggle.onclick = () => {
+  if (closeMenu()) return;
+  settingsMenu.hidden = false;
+  settingsToggle.setAttribute('aria-expanded', 'true');
+  element('backgrounds').focus();
+};
+document.addEventListener('click', event => {
+  if (!settings.contains(event.target) && !settingsMenu.hidden) {
+    closeMenu();
+  }
+});
 
 element('backgrounds').onclick = () => {
-  const body = showPanel('الخلفيات', element('backgrounds'), () => paintBackground(background));
+  closeMenu();
+  const body = showPanel('الخلفيات', settingsToggle, () => paintBackground(background));
   const gallery = node('div');
   gallery.className = 'gallery';
   wallpapers.forEach(([file, label]) => {
@@ -172,7 +200,8 @@ element('backgrounds').onclick = () => {
 };
 
 element('cities').onclick = () => {
-  const body = showPanel('المدينة', element('cities'));
+  closeMenu();
+  const body = showPanel('المدينة', settingsToggle);
   const list = node('div');
   list.className = 'city-list';
   cities.forEach((choice, index) => {
@@ -196,6 +225,7 @@ function updateFullscreen() {
 }
 
 element('fullscreen').onclick = () => {
+  closeMenu();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
 };
@@ -203,7 +233,10 @@ document.addEventListener('fullscreenchange', updateFullscreen);
 element('fullscreen').hidden = tv || !document.fullscreenEnabled;
 if (tv && !dream && window.MadabaUpdate) {
   element('update').hidden = false;
-  element('update').onclick = () => window.MadabaUpdate.check();
+  element('update').onclick = () => {
+    closeMenu();
+    window.MadabaUpdate.check();
+  };
 }
 
 function options(select, items, value, label) {
@@ -347,13 +380,16 @@ audio.addEventListener('error', () => setAudioStatus('تعذّر تحميل ال
 audio.addEventListener('ended', () => stepTrack(1));
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && closePanel()) { event.preventDefault(); return; }
+  if (event.key === 'Escape' && dismissPanel()) { event.preventDefault(); return; }
   const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   const direction = directions[event.key];
-  const root = element('overlay').hidden ? document.querySelector('main') : element('overlay');
+  const overlay = element('overlay');
+  let root = document.querySelector('main');
+  if (!overlay.hidden) root = overlay;
+  else if (!settingsMenu.hidden) root = settings;
   const buttons = Array.from(root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')).filter(item => item.getClientRects().length);
   const active = document.activeElement;
-  if (event.key === 'Tab' && !element('overlay').hidden) {
+  if (event.key === 'Tab' && root !== document.querySelector('main')) {
     if ((!event.shiftKey && active === buttons[buttons.length - 1]) || (event.shiftKey && active === buttons[0])) {
       event.preventDefault();
       buttons[event.shiftKey ? buttons.length - 1 : 0].focus();
@@ -384,13 +420,13 @@ document.addEventListener('keydown', event => {
 });
 
 if (dream) {
-  document.querySelector('nav').hidden = true;
+  settings.hidden = true;
   element('library').hidden = true;
   element('duration').parentElement.hidden = true;
   document.querySelector('.transport').hidden = true;
   text('surah', 'التلاوات متاحة عند فتح التطبيق');
 } else if (tv) {
-  element('backgrounds').focus();
+  settingsToggle.focus();
 }
 paintBackground(background);
 tick();

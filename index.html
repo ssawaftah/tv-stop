@@ -11,15 +11,20 @@
 <body>
 <div id="wallpaper" aria-hidden="true"></div>
 <main>
-<header>
-  <div class="brand"><span class="mark" aria-hidden="true">◈</span><span id="place">مادبا، الأردن</span></div>
-  <nav aria-label="إعدادات العرض">
-    <button id="backgrounds">الخلفيات</button><button id="cities">المدينة</button><button id="fullscreen">ملء الشاشة</button><button id="update" hidden>التحديثات</button>
+<header id="settings">
+  <button id="settings-toggle" aria-label="القائمة" aria-expanded="false" aria-controls="settings-menu">
+    <span class="menu-icon" aria-hidden="true"></span>
+  </button>
+  <nav id="settings-menu" class="glass" aria-label="إعدادات العرض" hidden>
+    <button id="backgrounds">الخلفيات</button>
+    <button id="cities">المدينة</button>
+    <button id="update" hidden>التحديثات</button>
+    <button id="fullscreen">ملء الشاشة</button>
   </nav>
 </header>
 <div class="dashboard">
   <section class="glass clock" aria-label="الوقت والتاريخ">
-    <div class="caption">توقيت الأردن</div>
+    <div class="caption" id="place">مادبا، الأردن</div>
     <time id="clock" dir="ltr">--:--</time>
     <div id="date"></div>
   </section>
