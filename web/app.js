@@ -22,6 +22,8 @@ let restoreFocus;
 let onClose;
 let catalogue;
 let track;
+const defaultRecitation = { reader: 92, edition: 92, chapter: 1 };
+const fatihaVerses = [1, 2, 3, 4, 5, 6, 7];
 const audio = element('audio');
 const playButton = element('play');
 const seek = element('seek');
@@ -297,7 +299,7 @@ element('library').onclick = async () => {
     if (Array.from(edition.options).some(item => item.value === String(preferred))) edition.value = String(preferred);
     updateChapters(preferredChapter);
   }
-  const saved = stored('last-track', {});
+  const saved = stored('last-track', defaultRecitation);
   if (readers.some(item => item.id === saved.reader)) reader.value = String(saved.reader);
   updateEditions(saved.edition, saved.chapter);
   reader.onchange = () => updateEditions();
@@ -324,30 +326,46 @@ function startAudio() {
   });
 }
 
-function loadTrack(reader, edition, chapter, autoplay) {
-  const chapters = chaptersFor(edition);
-  const index = chapters.findIndex(item => item.id === chapter);
-  if (index < 0) return;
-  try {
-    audio.src = trackUrl(edition, chapter);
-  } catch (error) {
-    setAudioStatus('رابط التلاوة غير متاح.');
-    return;
-  }
-  track = { reader, edition, chapters, index };
-  text('surah', chapters[index].name);
-  text('reciter', reader.name);
+function showTrack(items, index, playItem, title, reader, unit, url, autoplay) {
+  audio.src = url;
+  track = { items, index, playItem };
+  text('surah', title);
+  text('reciter', reader);
   element('previous').disabled = index === 0;
-  element('next-track').disabled = index === chapters.length - 1;
+  element('next-track').disabled = index === items.length - 1;
+  element('previous').setAttribute('aria-label', unit === 'verse' ? 'الآية السابقة' : 'السورة السابقة');
+  element('next-track').setAttribute('aria-label', unit === 'verse' ? 'الآية التالية' : 'السورة التالية');
   playButton.disabled = false;
-  save('last-track', { reader: reader.id, edition: edition.id, chapter });
+  setAudioStatus('');
   updateTimeline();
   if (autoplay) startAudio();
 }
 
+function loadTrack(reader, edition, chapter, autoplay) {
+  const chapters = chaptersFor(edition);
+  const index = chapters.findIndex(item => item.id === chapter);
+  if (index < 0) return;
+  let url;
+  try {
+    url = trackUrl(edition, chapter);
+  } catch (error) {
+    setAudioStatus('رابط التلاوة غير متاح.');
+    return;
+  }
+  const playChapter = (item, shouldPlay) => loadTrack(reader, edition, item.id, shouldPlay);
+  showTrack(chapters, index, playChapter, chapters[index].name, reader.name, 'chapter', url, autoplay);
+  save('last-track', { reader: reader.id, edition: edition.id, chapter });
+}
+
+function loadFatihaVerse(verse, autoplay) {
+  const url = 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001' + String(verse).padStart(3, '0') + '.mp3';
+  showTrack(fatihaVerses, verse - 1, loadFatihaVerse, 'الفاتحة · الآية ' + arabic.format(verse), 'ياسر الدوسري', 'verse', url, autoplay);
+}
+
 function stepTrack(direction) {
-  if (!track || !track.chapters[track.index + direction]) return;
-  loadTrack(track.reader, track.edition, track.chapters[track.index + direction].id, true);
+  if (!track) return;
+  const item = track.items[track.index + direction];
+  if (item !== undefined) track.playItem(item, true);
 }
 
 function seconds(value) {
@@ -365,7 +383,6 @@ function updateTimeline() {
 }
 
 function syncPlay() {
-  playButton.textContent = audio.paused ? '▶︎' : 'Ⅱ';
   playButton.setAttribute('aria-label', audio.paused ? 'تشغيل' : 'إيقاف مؤقت');
 }
 
@@ -425,8 +442,9 @@ if (dream) {
   element('duration').parentElement.hidden = true;
   document.querySelector('.transport').hidden = true;
   text('surah', 'التلاوات متاحة عند فتح التطبيق');
-} else if (tv) {
-  settingsToggle.focus();
+} else {
+  loadFatihaVerse(1, false);
+  if (tv) settingsToggle.focus();
 }
 paintBackground(background);
 tick();
