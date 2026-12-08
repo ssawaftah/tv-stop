@@ -436,15 +436,12 @@ document.addEventListener('keydown', event => {
   if (best) best.focus();
 });
 
+loadFatihaVerse(1, false);
 if (dream) {
   settings.hidden = true;
-  element('library').hidden = true;
-  element('duration').parentElement.hidden = true;
-  document.querySelector('.transport').hidden = true;
-  text('surah', 'التلاوات متاحة عند فتح التطبيق');
-} else {
-  loadFatihaVerse(1, false);
-  if (tv) settingsToggle.focus();
+  playButton.focus();
+} else if (tv) {
+  settingsToggle.focus();
 }
 paintBackground(background);
 tick();
