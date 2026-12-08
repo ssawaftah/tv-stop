@@ -5,13 +5,19 @@ plugins {
 android {
     namespace 'jo.madaba.clock'
     compileSdk 35
+    buildFeatures.buildConfig = true
 
     defaultConfig {
         applicationId 'jo.madaba.clock'
         minSdk 21
         targetSdk 28
-        versionCode 2
-        versionName '2.0'
+        versionCode 3
+        versionName '2.1'
+    }
+
+    lint {
+        // This build is distributed through GitHub and keeps the TV's existing target SDK.
+        disable 'ExpiredTargetSdkVersion'
     }
 
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/dashboard'))

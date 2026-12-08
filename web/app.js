@@ -201,6 +201,10 @@ element('fullscreen').onclick = () => {
 };
 document.addEventListener('fullscreenchange', updateFullscreen);
 element('fullscreen').hidden = tv || !document.fullscreenEnabled;
+if (tv && !dream && window.MadabaUpdate) {
+  element('update').hidden = false;
+  element('update').onclick = () => window.MadabaUpdate.check();
+}
 
 function options(select, items, value, label) {
   select.textContent = '';

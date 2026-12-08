@@ -19,6 +19,16 @@
 
 مصادر البيانات هي [Open-Meteo](https://open-meteo.com/) و[MP3 Quran](https://www.mp3quran.net/ar/api).
 
-## إصدار Android
+## إصدار Android وتحديثه
 
-افتح المشروع في Android Studio باستخدام JDK 17 وAndroid SDK 35 وGradle 8.9. عند طلب إصدار APK يمكن بناؤه عبر `gradle assembleDebug` للاختبار أو إعداد توقيع الإصدار. معرّف الحزمة `jo.madaba.clock` كما في النسخة السابقة. يحتاج التحديث فوق النسخة المثبتة إلى مفتاح التوقيع نفسه.
+افتح المشروع في Android Studio باستخدام JDK 17 أو 21 وAndroid SDK 35 وGradle 8.9. معرّف الحزمة `jo.madaba.clock`.
+
+يتحقّق التطبيق من أحدث إصدار مستقر عند فتحه. يمكن أيضًا الضغط على **التحديثات** لفحص GitHub يدويًا. عند توفر إصدار أحدث يعرض التطبيق خيار تنزيله، ويتحقق من SHA-256 ومعرّف الحزمة ورقم الإصدار والتوقيع قبل فتح مثبّت Android. قد يطلب Android إذن تثبيت التطبيقات من هذا المصدر عند أول تحديث، ثم يحتاج كل تثبيت إلى تأكيد المستخدم.
+
+لنشر تحديث:
+
+1. ارفع `versionCode` في `build.gradle` واضبط اسم النسخة `versionName`.
+2. ابنِ النسخة عبر `gradle assembleRelease` وحاذِ ملف APK باستخدام `zipalign` إن لزم، ثم وقّعه باستخدام `apksigner` ومفتاح إصدار ساعة مادبا نفسه. تحقّق من التوقيع باستخدام `apksigner verify --print-certs`.
+3. انشر الملف باسم `MadabaClock.apk` في [GitHub Releases](https://github.com/ssawaftah/tv-stop/releases). استخدم وسمًا من صيغة `v<versionCode>` مثل `v3` للإصدار 2.1، واجعل الإصدار مستقرًا وأحدث إصدار. استخدم GitHub digest المطابق للملف عند التحقق من النشر.
+
+احتفظ بمفتاح الإصدار وكلمة مروره في تخزين خاص. لا تضعهما في المستودع أو في ملفات الإصدار.

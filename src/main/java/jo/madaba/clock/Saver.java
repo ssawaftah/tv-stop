@@ -11,7 +11,7 @@ public class Saver extends DreamService {
         super.onAttachedToWindow();
         setFullscreen(true);
         setInteractive(false);
-        dashboard = Dashboard.create(this, true);
+        dashboard = Dashboard.create(this, true, null);
         setContentView(dashboard);
     }
 

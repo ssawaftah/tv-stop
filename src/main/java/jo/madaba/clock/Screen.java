@@ -2,20 +2,24 @@ package jo.madaba.clock;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.Intent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
 
 public class Screen extends Activity {
     private WebView dashboard;
+    private Updater updater;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        dashboard = Dashboard.create(this, false);
+        updater = new Updater(this, state);
+        dashboard = Dashboard.create(this, false, updater);
         setContentView(dashboard);
         dashboard.requestFocus();
+        if (state == null) updater.check(false);
     }
 
     @Override
@@ -50,8 +54,21 @@ public class Screen extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle state) {
+        updater.saveState(state);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        updater.onActivityResult(request);
+    }
+
+    @Override
     protected void onDestroy() {
         setContentView(new View(this));
+        updater.destroy();
         dashboard.destroy();
         super.onDestroy();
     }

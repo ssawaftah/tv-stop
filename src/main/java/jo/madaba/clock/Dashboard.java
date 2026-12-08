@@ -16,7 +16,7 @@ final class Dashboard {
 
     private Dashboard() {}
 
-    static WebView create(Context context, boolean dream) {
+    static WebView create(Context context, boolean dream, Updater updater) {
         WebView view = new WebView(context);
         view.setBackgroundColor(0xff102932);
         view.getSettings().setJavaScriptEnabled(true);
@@ -48,6 +48,7 @@ final class Dashboard {
                 return true;
             }
         });
+        if (updater != null) view.addJavascriptInterface(updater, "MadabaUpdate");
         view.loadUrl(PAGE + (dream ? "&dream=1" : ""));
         return view;
     }
