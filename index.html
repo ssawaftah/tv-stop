@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ساعة مادبا</title>
+<link rel="stylesheet" href="web/style.css">
+<script src="web/services.js" defer></script>
+<script src="web/app.js" defer></script>
+</head>
+<body>
+<div id="wallpaper" aria-hidden="true"></div>
+<main>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true">◈</span><span id="place">مادبا، الأردن</span></div>
+  <nav aria-label="إعدادات العرض">
+    <button id="backgrounds">الخلفيات</button><button id="cities">المدينة</button><button id="fullscreen">ملء الشاشة</button>
+  </nav>
+</header>
+<div class="dashboard">
+  <section class="glass clock" aria-label="الوقت والتاريخ">
+    <div class="caption">توقيت الأردن</div>
+    <time id="clock" dir="ltr">--:--</time>
+    <div id="date"></div>
+  </section>
+  <section class="glass weather" aria-label="الطقس">
+    <h2>الطقس</h2>
+    <div class="weather-now"><span id="weather-icon" aria-hidden="true">☁</span><strong id="temp" dir="ltr">—</strong><span id="condition" role="status">جارٍ تحديث الطقس…</span></div>
+    <div id="metrics" class="metrics"></div>
+    <div id="forecast" class="forecast"></div>
+  </section>
+  <section class="glass prayers">
+    <div class="heading"><h2>مواقيت الصلاة</h2><span id="next"></span></div>
+    <div id="prayers" class="prayer-list"></div>
+    <p class="note" id="prayer-source">مواقيت محسوبة</p>
+  </section>
+  <section class="glass player" aria-label="مشغّل القرآن">
+    <div class="heading"><h2>تلاوة القرآن</h2><button id="library">القرّاء والسور</button></div>
+    <div class="track">
+      <div class="art" aria-hidden="true">۞</div>
+      <div class="track-info"><strong id="surah">اختر سورة</strong><div id="reciter"></div></div>
+      <div class="transport" dir="ltr">
+        <button id="previous" aria-label="السورة السابقة" disabled>⏮︎</button>
+        <button id="play" aria-label="تشغيل" disabled>▶︎</button>
+        <button id="next-track" aria-label="السورة التالية" disabled>⏭︎</button>
+      </div>
+    </div>
+    <div class="timeline" dir="ltr"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" aria-label="موضع التشغيل" disabled><span id="duration">0:00</span></div>
+    <p id="audio-status" class="note" role="status" hidden></p>
+    <audio id="audio" preload="none"></audio>
+  </section>
+</div>
+</main>
+<div id="overlay" hidden>
+  <section class="glass panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="heading"><h2 id="dialog-title"></h2><button id="close">إغلاق</button></div>
+    <div id="dialog-body"></div>
+  </section>
+</div>
+</body>
+</html>

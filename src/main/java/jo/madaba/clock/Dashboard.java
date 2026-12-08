@@ -1,0 +1,54 @@
+package jo.madaba.clock;
+
+import android.content.Context;
+import android.net.Uri;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.IOException;
+import java.io.InputStream;
+
+final class Dashboard {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String PAGE = "https://" + HOST + "/index.html?tv=1";
+
+    private Dashboard() {}
+
+    static WebView create(Context context, boolean dream) {
+        WebView view = new WebView(context);
+        view.setBackgroundColor(0xff102932);
+        view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setDomStorageEnabled(true);
+        view.getSettings().setAllowFileAccess(false);
+        view.getSettings().setAllowContentAccess(false);
+        view.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!"https".equals(uri.getScheme()) || !HOST.equals(uri.getHost())) return null;
+                String path = uri.getPath();
+                if (path == null || !path.matches("/(index\\.html|web/[a-z]+\\.(css|js)|assets/backgrounds/IMG_[0-9]+\\.jpeg)")) {
+                    return new WebResourceResponse("text/plain", "UTF-8", null);
+                }
+                try {
+                    InputStream asset = context.getAssets().open(path.substring(1));
+                    if (path.endsWith(".jpeg")) return new WebResourceResponse("image/jpeg", null, asset);
+                    String type = path.endsWith(".css") ? "text/css"
+                        : path.endsWith(".js") ? "application/javascript" : "text/html";
+                    return new WebResourceResponse(type, "UTF-8", asset);
+                } catch (IOException missing) {
+                    return new WebResourceResponse("text/plain", "UTF-8", null);
+                }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView webView, String url) {
+                return true;
+            }
+        });
+        view.loadUrl(PAGE + (dream ? "&dream=1" : ""));
+        return view;
+    }
+}
