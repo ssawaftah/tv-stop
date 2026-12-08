@@ -11,7 +11,7 @@ const wallpapers = [
   ['IMG_3387.jpeg', 'الفارس وحقل الخزامى'],
   ['IMG_3391.jpeg', 'تخييم تحت النجوم']
 ];
-const wallpaperPath = name => 'assets/backgrounds/' + name;
+const wallpaperPath = name => new URL('assets/backgrounds/' + name, document.baseURI).href;
 const defaultBackground = wallpapers[2][0];
 const savedBackground = stored('background', defaultBackground);
 let background = wallpapers.some(([file]) => file === savedBackground) ? savedBackground : defaultBackground;
