@@ -75,39 +75,54 @@ public final class Updater {
     }
 
     private Release latestRelease() throws Exception {
-        HttpURLConnection connection = connect(new URL("https://api.github.com/repos/" + REPOSITORY + "/releases/latest"));
+        JSONObject release = readJson("https://api.github.com/repos/" + REPOSITORY + "/releases/latest", true);
+        if (release == null) return null;
+        String tag = release.getString("tag_name");
+        if (!tag.matches("v[1-9][0-9]{0,8}")) throw new IOException("Invalid release tag");
+        int version = Integer.parseInt(tag.substring(1));
+        if (version <= BuildConfig.VERSION_CODE) return null;
+        String name = release.optString("name", tag);
+        String expected = "https://github.com/" + REPOSITORY + "/releases/download/" + tag + "/" + ASSET;
+        JSONArray assets = release.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            if (!ASSET.equals(asset.optString("name"))) continue;
+            String digest = asset.optString("digest");
+            if (!expected.equals(asset.getString("browser_download_url")) || !digest.startsWith("sha256:")) {
+                throw new IOException("Invalid APK metadata");
+            }
+            return checkedRelease(version, name, expected, digest.substring(7), asset.getLong("size"));
+        }
+
+        String taggedFiles = "https://raw.githubusercontent.com/" + REPOSITORY + "/refs/tags/" + tag + "/releases/";
+        JSONObject manifest = readJson(taggedFiles + "update.json", false);
+        if (manifest.getInt("versionCode") != version) throw new IOException("Manifest version mismatch");
+        return checkedRelease(version, name, taggedFiles + ASSET, manifest.getString("sha256"), manifest.getLong("size"));
+    }
+
+    private static Release checkedRelease(int version, String name, String url, String digest, long size) throws IOException {
+        if (!digest.matches("[a-fA-F0-9]{64}") || size <= 0 || size > MAX_APK_BYTES) {
+            throw new IOException("Invalid APK metadata");
+        }
+        return new Release(version, name, url, digest, size);
+    }
+
+    private static JSONObject readJson(String url, boolean allowMissing) throws Exception {
+        HttpURLConnection connection = connect(new URL(url));
         try {
             int status = connection.getResponseCode();
-            if (status == 404) return null;
-            if (status != 200) throw new IOException("Release request failed: " + status);
+            if (status == 404 && allowMissing) return null;
+            if (status != 200) throw new IOException("Update request failed: " + status);
             ByteArrayOutputStream body = new ByteArrayOutputStream();
             try (InputStream source = connection.getInputStream()) {
                 byte[] bytes = new byte[8192];
                 int count;
                 while ((count = source.read(bytes)) != -1) {
-                    if (body.size() + count > 2 * 1024 * 1024) throw new IOException("Oversized release");
+                    if (body.size() + count > 2 * 1024 * 1024) throw new IOException("Oversized response");
                     body.write(bytes, 0, count);
                 }
             }
-            JSONObject release = new JSONObject(body.toString("UTF-8"));
-            String tag = release.getString("tag_name");
-            if (!tag.matches("v[1-9][0-9]{0,8}")) throw new IOException("Invalid release tag");
-            int version = Integer.parseInt(tag.substring(1));
-            if (version <= BuildConfig.VERSION_CODE) return null;
-            String expected = "https://github.com/" + REPOSITORY + "/releases/download/" + tag + "/" + ASSET;
-            JSONArray assets = release.getJSONArray("assets");
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject asset = assets.getJSONObject(i);
-                if (!ASSET.equals(asset.optString("name"))) continue;
-                String digest = asset.optString("digest");
-                long size = asset.getLong("size");
-                if (!expected.equals(asset.getString("browser_download_url")) ||
-                    !digest.matches("sha256:[a-fA-F0-9]{64}") || size <= 0 || size > MAX_APK_BYTES) {
-                    throw new IOException("Invalid APK metadata");
-                }
-                return new Release(version, release.optString("name", tag), expected, digest.substring(7), size);
-            }
-            throw new IOException("Release is missing its APK");
+            return new JSONObject(body.toString("UTF-8"));
         } finally {
             connection.disconnect();
         }
@@ -149,7 +164,7 @@ public final class Updater {
             String host = url.getHost();
             if (!"https".equals(url.getProtocol()) ||
                 !(host.equals("github.com") || host.equals("release-assets.githubusercontent.com") ||
-                  host.equals("objects.githubusercontent.com"))) {
+                  host.equals("objects.githubusercontent.com") || host.equals("raw.githubusercontent.com"))) {
                 throw new IOException("Unexpected download host");
             }
             HttpURLConnection connection = connect(url);
