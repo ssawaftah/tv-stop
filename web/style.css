@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:linear-gradient(155deg,#09234538,#060e2294),url("../assets/backgrounds/home.webp") center/cover fixed no-repeat}
 body::after{content:"";position:fixed;inset:0;background:#050c1b;opacity:calc(1 - var(--shade));pointer-events:none;z-index:3}
-main{width:min(100%,1920px);min-height:100vh;margin:auto;padding:5vh 3.6vw 2.5vh;display:flex;flex-direction:column;justify-content:center;gap:1rem}
+main{width:min(100%,1920px);min-height:100vh;margin:auto;padding:4vh 3.6vw 1.7vh;display:flex;flex-direction:column;justify-content:center;gap:1rem}
 h2,p{margin:0}
 h2{font-size:1.14rem;font-weight:650}
 button,input{font:inherit}
@@ -15,7 +15,7 @@ button:focus,input:focus{outline:2px solid var(--outline);outline-offset:3px}
 .glass{min-width:0;border:1px solid #ecf4ff36;border-radius:1.65rem;background:linear-gradient(155deg,#e6efff30,#abcafe12 65%,#101a4333);box-shadow:inset 0 1px 1px #eff6ff48,0 .65rem 2rem #020b2542;text-shadow:0 1px 5px #0a112db3}
 @supports(backdrop-filter:blur(10px)){.glass{backdrop-filter:blur(13px) saturate(120%)}}
 .top,.dashboard{display:grid;gap:1rem;grid-template-columns:minmax(0,1.74fr) minmax(0,1fr)}
-.top{position:relative;align-items:end}
+.top{position:relative;align-items:end;margin-block-start:auto}
 #settings{position:absolute;inset-inline-start:0;top:-.25rem;z-index:1}
 #settings-menu{position:absolute;inset-inline-start:0;top:2.75rem;display:grid;gap:.32rem;padding:.45rem;width:max-content;border-radius:.9rem;background:#172944ed}
 #settings-menu button{text-align:start}
@@ -30,7 +30,7 @@ button:focus,input:focus{outline:2px solid var(--outline);outline-offset:3px}
 #condition{font-size:.83rem;color:var(--secondary);margin-top:.22rem}
 #weather-icon{font-size:2.5rem}
 .metrics{min-width:0;border-left:1px solid #ffffff30;padding-left:.65rem;color:var(--secondary);font-size:.76rem;display:grid;gap:.25rem}
-.dashboard{grid-template-areas:"prayers player" "azkar player";grid-template-rows:auto 1fr}
+.dashboard{margin-block-start:auto;grid-template-areas:"prayers player" "azkar player";grid-template-rows:auto 1fr}
 .prayers{grid-area:prayers;padding:.64rem .92rem .8rem}
 .heading{display:flex;align-items:center;justify-content:space-between;gap:.65rem}
 #next{font-size:.72rem;color:var(--accent)}
@@ -43,7 +43,9 @@ button:focus,input:focus{outline:2px solid var(--outline);outline-offset:3px}
 .azkar-heading h2{font-size:.93rem}
 #dhikr-category,#dhikr-meta{color:var(--secondary);font-size:.68rem}
 #dhikr-content{min-width:0;text-align:center}
-#dhikr-text{font-size:1.07rem;line-height:1.65;white-space:pre-line;max-height:6rem;overflow:auto}
+#dhikr-text{font-size:1.07rem;line-height:1.48;white-space:pre-line;overflow-wrap:anywhere;block-size:4.15rem;overflow:hidden}
+#dhikr-text.compact{font-size:.89rem}
+#dhikr-meta{min-block-size:1.08rem}
 .azkar .icon-button{width:1.8rem;font-size:1.4rem}
 .player{grid-area:player;display:flex;flex-direction:column;justify-content:center;gap:.66rem;padding:.91rem 1.04rem}
 .track{display:flex;align-items:center;justify-content:space-between;gap:.64rem}
@@ -82,7 +84,7 @@ main.hide-weather .weather,main.hide-player .player{display:none}
 main.hide-player .dashboard{grid-template-columns:1fr;grid-template-areas:"prayers" "azkar"}
 @media(max-width:760px) and (orientation:portrait){
   main{justify-content:start;padding:4vw}
-  .top,.dashboard{grid-template-columns:1fr}
+  .top,.dashboard{margin-block-start:0;grid-template-columns:1fr}
   .dashboard{grid-template-areas:"prayers" "azkar" "player";grid-template-rows:auto}
   .weather{justify-content:start}
   .clock{padding-inline-start:2.7rem}

@@ -15,6 +15,8 @@ const defaultScreen = { city: null, brightness: 100, weather: true, player: true
 const screenConfigUrl = 'https://raw.githubusercontent.com/ssawaftah/tv-stop/main/screen/settings.json';
 let screenConfig = defaultScreen;
 let azkarIndex = 0;
+let dhikrPage = 0;
+let dhikrPages = [];
 let azkarTimer;
 let azkarData = stored('azkar-data', {});
 let screenRequest;
@@ -33,14 +35,69 @@ function readScreenSettings(raw) {
   };
 }
 
-function renderDhikr(change = 0) {
+function currentAzkar() {
   const [label, group] = azkarGroups[screenConfig.azkar];
-  const cards = azkarData[group]?.length ? azkarData[group] : azkarFallback;
-  if (change) azkarIndex = (azkarIndex + change + cards.length) % cards.length;
+  const items = azkarData[group];
+  return items?.length ? { label, cards: items } : { label: 'أذكار مختارة', cards: azkarFallback };
+}
+
+function fitDhikr(value) {
+  const target = element('dhikr-text');
+  target.classList.remove('compact');
+  target.textContent = value;
+  const fits = () => target.scrollHeight <= target.clientHeight;
+  if (fits()) return [value];
+
+  target.classList.add('compact');
+  if (fits()) return [value];
+
+  const words = value.match(/\S+\s*/gu) || [value];
+  const pages = [];
+  for (let offset = 0; offset < words.length;) {
+    let first = 1;
+    let last = words.length - offset;
+    let count = 1;
+    while (first <= last) {
+      const test = Math.floor((first + last) / 2);
+      target.textContent = words.slice(offset, offset + test).join('').trim();
+      if (fits()) {
+        count = test;
+        first = test + 1;
+      } else {
+        last = test - 1;
+      }
+    }
+    pages.push(words.slice(offset, offset + count).join('').trim());
+    offset += count;
+  }
+  return pages;
+}
+
+function renderDhikr(lastPage = false) {
+  const { label, cards } = currentAzkar();
   const card = cards[azkarIndex % cards.length];
-  text('dhikr-category', azkarData[group]?.length ? label : 'أذكار مختارة');
-  text('dhikr-text', card.text);
-  text('dhikr-meta', card.source || (card.count > 1 ? 'التكرار ' + arabic.format(card.count) : ''));
+  dhikrPages = fitDhikr(card.text);
+  dhikrPage = lastPage ? dhikrPages.length - 1 : Math.min(dhikrPage, dhikrPages.length - 1);
+  text('dhikr-category', label);
+  text('dhikr-text', dhikrPages[dhikrPage]);
+  const detail = card.source || (card.count > 1 ? 'التكرار ' + arabic.format(card.count) : '');
+  const page = dhikrPages.length > 1 ? arabic.format(dhikrPage + 1) + ' / ' + arabic.format(dhikrPages.length) : '';
+  text('dhikr-meta', [detail, page].filter(Boolean).join(' · '));
+  element('previous-dhikr').setAttribute('aria-label', dhikrPage > 0 ? 'الصفحة السابقة من الذكر' : 'الذكر السابق');
+  element('next-dhikr').setAttribute('aria-label', dhikrPage + 1 < dhikrPages.length ? 'الصفحة التالية من الذكر' : 'الذكر التالي');
+}
+
+function stepDhikr(change) {
+  const page = dhikrPage + change;
+  if (page >= 0 && page < dhikrPages.length) {
+    dhikrPage = page;
+    renderDhikr();
+    return;
+  }
+  const { cards } = currentAzkar();
+  azkarIndex = (azkarIndex + change + cards.length) % cards.length;
+  dhikrPage = 0;
+  renderDhikr(change < 0);
 }
 
 function applyScreenSettings(raw) {
@@ -64,6 +121,7 @@ function applyScreenSettings(raw) {
   screenConfig = next;
   if (changeDhikr) {
     azkarIndex = next.dhikr;
+    dhikrPage = 0;
     renderDhikr();
   }
   if (changeInterval) restartDhikrTimer();
@@ -73,7 +131,7 @@ function restartDhikrTimer() {
   clearInterval(azkarTimer);
   if (!screenConfig.interval) return;
   azkarTimer = setInterval(() => {
-    if (!document.hidden && element('overlay').hidden) renderDhikr(1);
+    if (!document.hidden && element('overlay').hidden) stepDhikr(1);
   }, screenConfig.interval * 1000);
 }
 
@@ -83,7 +141,7 @@ async function refreshAzkar() {
     const normalized = {};
     for (const [, key] of Object.values(azkarGroups)) {
       const items = Array.isArray(data[key]) ? data[key] : [];
-      normalized[key] = items.filter(item => typeof item?.text === 'string' && item.text.trim() && item.text.length <= 155).map(item => ({
+      normalized[key] = items.filter(item => typeof item?.text === 'string' && item.text.trim()).map(item => ({
         text: item.text.trim(),
         count: Number(item.count) || 1
       }));
@@ -91,6 +149,7 @@ async function refreshAzkar() {
     if (!Object.values(normalized).some(items => items.length)) return;
     normalized.miscellaneous_azkar.unshift(...azkarFallback);
     azkarData = normalized;
+    dhikrPage = 0;
     save('azkar-data', azkarData);
     renderDhikr();
   } catch (error) { /* The cached or bundled collection remains available. */ }
@@ -109,8 +168,10 @@ function startScreenControls() {
   applyScreenSettings(stored('screen-settings', null));
   renderDhikr();
   restartDhikrTimer();
-  element('previous-dhikr').onclick = () => { renderDhikr(-1); restartDhikrTimer(); };
-  element('next-dhikr').onclick = () => { renderDhikr(1); restartDhikrTimer(); };
+  element('previous-dhikr').onclick = () => { stepDhikr(-1); restartDhikrTimer(); };
+  element('next-dhikr').onclick = () => { stepDhikr(1); restartDhikrTimer(); };
+  window.addEventListener('resize', () => renderDhikr());
+  if (document.fonts) document.fonts.ready.then(() => renderDhikr());
   refreshAzkar();
   refreshScreenControl();
   setInterval(refreshScreenControl, 15000);
