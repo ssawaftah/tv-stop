@@ -42,11 +42,11 @@ function save(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* Storage can be disabled. */ }
 }
 
-async function json(url) {
+async function json(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetch(url, { ...options, signal: controller.signal });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     return await response.json();
   } finally {
@@ -57,7 +57,7 @@ async function json(url) {
 function getWeather(city) {
   return json('https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon +
     '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day' +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Asia%2FAmman&forecast_days=5');
+    '&timezone=Asia%2FAmman');
 }
 
 function describeWeather(code, isDay) {

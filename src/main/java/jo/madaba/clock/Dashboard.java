@@ -29,16 +29,12 @@ final class Dashboard {
                 Uri uri = request.getUrl();
                 if (!"https".equals(uri.getScheme()) || !HOST.equals(uri.getHost())) return null;
                 String path = uri.getPath();
-                if (path == null || !path.matches("/(index\\.html|web/[a-z]+\\.(css|js)|assets/backgrounds/[A-Za-z0-9_-]+\\.(jpe?g|png|gif|webp))")) {
+                if (path == null || !path.matches("/(index\\.html|web/[a-z]+\\.(css|js)|assets/(backgrounds|art)/[A-Za-z0-9_-]+\\.webp)")) {
                     return new WebResourceResponse("text/plain", "UTF-8", null);
                 }
                 try {
                     InputStream asset = context.getAssets().open(path.substring(1));
-                    if (path.startsWith("/assets/backgrounds/")) {
-                        String extension = path.substring(path.lastIndexOf('.') + 1);
-                        String format = "jpg".equals(extension) ? "jpeg" : extension;
-                        return new WebResourceResponse("image/" + format, null, asset);
-                    }
+                    if (path.startsWith("/assets/")) return new WebResourceResponse("image/webp", null, asset);
                     String type = path.endsWith(".css") ? "text/css"
                         : path.endsWith(".js") ? "application/javascript" : "text/html";
                     return new WebResourceResponse(type, "UTF-8", asset);

@@ -3,29 +3,6 @@
 const element = id => document.getElementById(id);
 const tv = location.search.indexOf('tv=1') !== -1;
 const dream = location.search.indexOf('dream=1') !== -1;
-const wallpapers = [
-  ['IMG_3395.jpeg', 'القمر الكبير'],
-  ['IMG_3393.jpeg', 'رحلة إلى الوادي'],
-  ['IMG_3394.jpeg', 'كوخ البحيرة'],
-  ['IMG_3392.jpeg', 'قطط تحت السماء'],
-  ['IMG_3387.jpeg', 'الفارس وحقل الخزامى'],
-  ['IMG_3391.jpeg', 'تخييم تحت النجوم']
-];
-const wallpaperPath = name => new URL('assets/backgrounds/' + name, document.baseURI).href;
-const defaultBackground = wallpapers[2][0];
-const savedBackground = stored('background', defaultBackground);
-let background = wallpapers.some(([file]) => file === savedBackground) ? savedBackground : defaultBackground;
-const wallpaperIntervals = [10, 30, 60];
-const savedInterval = stored('background-interval', 10);
-let backgroundInterval = wallpaperIntervals.includes(savedInterval) ? savedInterval : 10;
-let rotateBackgrounds = stored('rotate-backgrounds', true) === true;
-let fitBackground = stored('fit-background', 'cover') === 'contain' ? 'contain' : 'cover';
-const wallpaper = element('wallpaper');
-const wallpaperLayers = wallpaper.querySelectorAll('img');
-let activeWallpaper = wallpaperLayers[0];
-let desiredWallpaper;
-let animateBackground = stored('animate-background', false) === true;
-let rotationTimer;
 let city = cities[stored('city', 0)] || cities[0];
 let weatherSequence = 0;
 let prayerDay = '';
@@ -43,7 +20,7 @@ const seek = element('seek');
 const audioStatus = element('audio-status');
 const arabic = new Intl.NumberFormat('ar-JO', { useGrouping: false });
 const dateFormat = new Intl.DateTimeFormat('ar-JO', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-const weekdayFormat = new Intl.DateTimeFormat('ar-JO', { timeZone: 'UTC', weekday: 'short' });
+const hijriFormat = new Intl.DateTimeFormat('ar-JO-u-ca-islamic-umalqura', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 
 function node(tag, text) {
   const item = document.createElement(tag);
@@ -64,10 +41,12 @@ function tick() {
   const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   const key = city.name + midnight;
-  text('clock', timeLabel(minute));
+  text('clock-main', timeLabel(minute));
+  text('clock-seconds', ':' + String(now.getUTCSeconds()).padStart(2, '0'));
   if (key !== prayerDay) {
     prayerDay = key;
     text('date', dateFormat.format(now));
+    text('hijri', hijriFormat.format(now));
     text('place', city.name + '، الأردن');
     prayerTimes = prayerMinutes(new Date(midnight), city);
     tomorrowFajr = prayerMinutes(new Date(midnight + dayMs), city)[0];
@@ -91,7 +70,6 @@ function tick() {
 
 function paintWeather(data, cached) {
   const current = data.current;
-  const daily = data.daily;
   const [symbol, label] = describeWeather(current.weather_code, current.is_day);
   text('weather-icon', symbol);
   text('temp', Math.round(current.temperature_2m) + '°');
@@ -100,20 +78,7 @@ function paintWeather(data, cached) {
   metrics.textContent = '';
   metrics.appendChild(node('span', 'الرطوبة ' + arabic.format(current.relative_humidity_2m) + '٪'));
   metrics.appendChild(node('span', 'الرياح ' + arabic.format(Math.round(current.wind_speed_10m)) + ' كم/س'));
-  const forecast = element('forecast');
-  forecast.textContent = '';
-  daily.time.forEach((date, index) => {
-    const item = node('div', weekdayFormat.format(new Date(date + 'T12:00:00Z')));
-    const [icon, condition] = describeWeather(daily.weather_code[index]);
-    const iconLabel = node('span', icon);
-    iconLabel.className = 'symbol';
-    iconLabel.setAttribute('aria-label', condition);
-    item.appendChild(iconLabel);
-    const degrees = node('span', Math.round(daily.temperature_2m_max[index]) + '° / ' + Math.round(daily.temperature_2m_min[index]) + '°');
-    degrees.dir = 'ltr';
-    item.appendChild(degrees);
-    forecast.appendChild(item);
-  });
+
 }
 
 async function refreshWeather() {
@@ -121,7 +86,6 @@ async function refreshWeather() {
   const key = 'weather-' + city.name;
   const cached = stored(key, null);
   text('metrics', '');
-  text('forecast', '');
   text('temp', '—');
   text('weather-icon', '☁');
   text('condition', 'جارٍ تحديث الطقس…');
@@ -136,51 +100,10 @@ async function refreshWeather() {
   }
 }
 
-async function paintBackground(name) {
-  const url = wallpaperPath(name);
-  if (desiredWallpaper === url) return;
-  desiredWallpaper = url;
-  if (activeWallpaper.src === url) return;
-  const layer = activeWallpaper === wallpaperLayers[0] ? wallpaperLayers[1] : wallpaperLayers[0];
-  layer.src = url;
-  try {
-    await layer.decode();
-  } catch (error) {
-    if (desiredWallpaper === url) desiredWallpaper = null;
-    return;
-  }
-  if (desiredWallpaper !== url || layer.src !== url) return;
-  layer.classList.add('visible');
-  activeWallpaper.classList.remove('visible');
-  activeWallpaper = layer;
-}
-
-function restartRotation() {
-  clearInterval(rotationTimer);
-  if (!rotateBackgrounds) return;
-  rotationTimer = setInterval(() => {
-    if (document.hidden || !element('overlay').hidden || !settingsMenu.hidden) return;
-    const current = wallpapers.findIndex(([file]) => file === background);
-    background = wallpapers[(current + 1) % wallpapers.length][0];
-    paintBackground(background);
-  }, backgroundInterval * 1000);
-}
-
-function setRotation(enabled, file, interval = backgroundInterval) {
-  rotateBackgrounds = enabled;
-  backgroundInterval = interval;
-  background = file;
-  save('background', file);
-  save('rotate-backgrounds', enabled);
-  save('background-interval', interval);
-  closePanel();
-}
-
 function showPanel(title, opener) {
   restoreFocus = opener;
   text('dialog-title', title);
   text('dialog-body', '');
-  element('overlay').classList.remove('recitation-overlay');
   element('overlay').hidden = false;
   element('close').focus();
   return element('dialog-body');
@@ -189,8 +112,6 @@ function showPanel(title, opener) {
 function closePanel() {
   if (element('overlay').hidden) return false;
   element('overlay').hidden = true;
-  paintBackground(background);
-  restartRotation();
   if (restoreFocus) restoreFocus.focus();
   return true;
 }
@@ -203,8 +124,6 @@ function closeMenu() {
   if (settingsMenu.hidden) return false;
   settingsMenu.hidden = true;
   settingsToggle.setAttribute('aria-expanded', 'false');
-  paintBackground(background);
-  restartRotation();
   settingsToggle.focus();
   return true;
 }
@@ -219,77 +138,13 @@ settingsToggle.onclick = () => {
   if (closeMenu()) return;
   settingsMenu.hidden = false;
   settingsToggle.setAttribute('aria-expanded', 'true');
-  element('backgrounds').focus();
+  element('cities').focus();
 };
 document.addEventListener('click', event => {
   if (!settings.contains(event.target) && !settingsMenu.hidden) {
     closeMenu();
   }
 });
-
-element('backgrounds').onclick = () => {
-  closeMenu();
-  const body = showPanel('الخلفيات', settingsToggle);
-  const modes = node('div');
-  modes.className = 'wallpaper-actions';
-  const fixed = node('button', 'تثبيت الخلفية');
-  fixed.setAttribute('aria-pressed', String(!rotateBackgrounds));
-  fixed.onclick = () => setRotation(false, background);
-  modes.appendChild(fixed);
-  wallpaperIntervals.forEach(seconds => {
-    const rotate = node('button', 'تبديل كل ' + arabic.format(seconds) + ' ثوانٍ');
-    if (seconds === 30) rotate.textContent = 'تبديل كل ٣٠ ثانية';
-    if (seconds === 60) rotate.textContent = 'تبديل كل دقيقة';
-    rotate.setAttribute('aria-pressed', String(rotateBackgrounds && seconds === backgroundInterval));
-    rotate.onclick = () => setRotation(true, background, seconds);
-    modes.appendChild(rotate);
-  });
-  body.appendChild(modes);
-
-  const appearance = node('div');
-  appearance.className = 'wallpaper-actions';
-  const fitButtons = [['cover', 'ملء الشاشة'], ['contain', 'عرض الصورة كاملة']].map(([fit, label]) => {
-    const button = node('button', label);
-    button.setAttribute('aria-pressed', String(fit === fitBackground));
-    button.onclick = () => {
-      fitBackground = fit;
-      wallpaper.classList.toggle('contain', fit === 'contain');
-      save('fit-background', fit);
-      fitButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    };
-    appearance.appendChild(button);
-    return button;
-  });
-  const motion = node('button', 'حركة خفيفة');
-  motion.setAttribute('aria-pressed', String(animateBackground));
-  motion.onclick = () => {
-    animateBackground = !animateBackground;
-    wallpaper.classList.toggle('animated', animateBackground);
-    motion.setAttribute('aria-pressed', String(animateBackground));
-    save('animate-background', animateBackground);
-  };
-  appearance.appendChild(motion);
-  body.appendChild(appearance);
-
-  const gallery = node('div');
-  gallery.className = 'gallery';
-  wallpapers.forEach(([file, label]) => {
-    const button = node('button');
-    const image = node('img');
-    image.src = wallpaperPath(file);
-    image.alt = '';
-    button.appendChild(image);
-    button.appendChild(node('span', label));
-    button.setAttribute('aria-pressed', String(file === background));
-    button.onfocus = () => paintBackground(file);
-    button.onmouseenter = () => paintBackground(file);
-    button.onclick = () => setRotation(false, file);
-    gallery.appendChild(button);
-  });
-  modes.onfocusin = appearance.onfocusin = () => paintBackground(background);
-  body.appendChild(gallery);
-  modes.querySelector('[aria-pressed=true]').focus();
-};
 
 element('cities').onclick = () => {
   closeMenu();
@@ -338,7 +193,6 @@ function chaptersFor(moshaf) {
 
 async function showRecitationPicker(opener, chooseReader) {
   const body = showPanel(chooseReader ? 'اختيار القارئ' : 'اختيار السورة', opener);
-  element('overlay').classList.add('recitation-overlay');
   const status = node('p', 'جارٍ تحميل قائمة التلاوات…');
   status.setAttribute('role', 'status');
   body.appendChild(status);
@@ -573,11 +427,8 @@ if (dream) {
 } else if (tv) {
   settingsToggle.focus();
 }
-wallpaper.classList.toggle('animated', animateBackground);
-wallpaper.classList.toggle('contain', fitBackground === 'contain');
-paintBackground(background);
-restartRotation();
 tick();
 refreshWeather();
 setInterval(tick, 1000);
 setInterval(refreshWeather, 15 * 60000);
+startScreenControls();

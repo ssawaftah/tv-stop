@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>HOME · لوحة التحكم</title>
+<link rel="stylesheet" href="control.css">
+<script src="control.js" defer></script>
+</head>
+<body>
+<main>
+  <header><span>HOME</span><h1>لوحة التحكم بالشاشة</h1><p>تُطبّق الإعدادات المنشورة على الشاشات المتصلة بالإنترنت عند جلبها للقائمة الجديدة.</p></header>
+  <form id="settings-form">
+    <fieldset id="fields" disabled>
+      <legend>العرض</legend>
+      <div class="grid">
+        <label>المدينة<select id="city"><option value="">اختيار التلفاز</option><option value="0">مادبا</option><option value="1">عمّان</option><option value="2">إربد</option><option value="3">العقبة</option></select></label>
+        <label>سطوع الواجهة <output id="brightness-value" for="brightness">100%</output><input id="brightness" type="range" min="55" max="100" step="1"></label>
+        <label>مجموعة الأذكار<select id="azkar"><option value="general">أذكار متنوعة</option><option value="morning">أذكار الصباح</option><option value="evening">أذكار المساء</option><option value="prayer">بعد الصلاة</option></select></label>
+        <label>مدة تبديل الذكر<select id="interval"><option value="0">يدوي</option><option value="15">15 ثانية</option><option value="25">25 ثانية</option><option value="45">45 ثانية</option><option value="60">دقيقة</option></select></label>
+      </div>
+      <div class="toggles">
+        <label><input id="weather" type="checkbox"> عرض الطقس</label>
+        <label><input id="player" type="checkbox"> عرض مشغّل التلاوة</label>
+      </div>
+      <label>الذكر الذي يظهر عند النشر<input id="dhikr" type="number" min="1" max="1000" required></label>
+    </fieldset>
+    <section class="publish">
+      <label for="token">رمز GitHub للنشر</label>
+      <input id="token" type="password" autocomplete="off" required>
+      <p>استخدم رمزًا محدودًا لهذا المستودع بصلاحية Contents للقراءة والكتابة. يُستخدم الرمز لطلب النشر ويُمسح بعدها.</p>
+      <div class="actions"><button id="publish" disabled>نشر إلى الشاشة</button><button type="button" id="reload">جلب آخر الإعدادات</button></div>
+    </section>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+</body>
+</html>

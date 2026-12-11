@@ -6,60 +6,62 @@
 <title>HOME</title>
 <link rel="stylesheet" href="web/style.css">
 <script src="web/services.js" defer></script>
+<script src="web/screen.js" defer></script>
 <script src="web/app.js" defer></script>
 </head>
 <body>
-<div id="wallpaper" aria-hidden="true">
-  <img alt=""><img alt="">
-</div>
 <main>
-<header id="settings">
-  <button id="settings-toggle" aria-label="القائمة" aria-expanded="false" aria-controls="settings-menu">
-    <span class="menu-icon" aria-hidden="true"></span>
-  </button>
-  <nav id="settings-menu" class="glass" aria-label="إعدادات العرض" hidden>
-    <button id="backgrounds">الخلفيات</button>
-    <button id="cities">المدينة</button>
-    <button id="update" hidden>التحديثات</button>
-    <button id="fullscreen">ملء الشاشة</button>
-  </nav>
-</header>
-<div class="dashboard">
-  <section class="glass clock" aria-label="الوقت والتاريخ">
-    <div class="caption" id="place">مادبا، الأردن</div>
-    <time id="clock" dir="ltr">--:--</time>
-    <div id="date"></div>
-  </section>
-  <section class="glass weather" aria-label="الطقس">
-    <h2>الطقس</h2>
-    <div class="weather-now"><span id="weather-icon" aria-hidden="true">☁</span><strong id="temp" dir="ltr">—</strong><span id="condition" role="status">جارٍ تحديث الطقس…</span></div>
-    <div id="metrics" class="metrics"></div>
-    <div id="forecast" class="forecast"></div>
-  </section>
-  <section class="glass prayers">
-    <div class="heading"><h2>مواقيت الصلاة</h2><span id="next"></span></div>
-    <div id="prayers" class="prayer-list"></div>
-  </section>
-  <section class="glass player" aria-label="مشغّل القرآن">
-    <h2>تلاوة القرآن</h2>
-    <div class="track">
-      <div class="art" aria-hidden="true">۞</div>
-      <div class="track-info">
-        <button id="surah" aria-haspopup="dialog">اختر سورة</button>
-        <button id="reciter" aria-haspopup="dialog">اختر قارئًا</button>
-      </div>
-      <div class="transport" dir="ltr">
-        <button id="previous" aria-label="السورة السابقة" disabled><span class="media-icon" aria-hidden="true"></span></button>
-        <button id="play" aria-label="تشغيل" disabled><span class="media-icon" aria-hidden="true"></span></button>
-        <button id="next-track" aria-label="السورة التالية" disabled><span class="media-icon" aria-hidden="true"></span></button>
-      </div>
+  <header class="top">
+    <div id="settings">
+      <button id="settings-toggle" class="icon-button" aria-label="القائمة" aria-expanded="false" aria-controls="settings-menu">☰</button>
+      <nav id="settings-menu" class="glass" hidden aria-label="إعدادات HOME">
+        <button id="cities">المدينة</button>
+        <button id="update" hidden>التحديثات</button>
+        <button id="fullscreen">ملء الشاشة</button>
+      </nav>
     </div>
-    <div class="timeline" dir="ltr"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" aria-label="موضع التشغيل" disabled><span id="duration">0:00</span></div>
-    <p id="audio-status" class="note" role="status" hidden></p>
-    <audio id="audio" preload="none"></audio>
-  </section>
-</div>
-<footer class="credit">من تطوير : <bdi dir="ltr">Abdelrahman Sawaftah</bdi></footer>
+    <section class="clock" aria-label="الوقت والتاريخ">
+      <div id="place"></div>
+      <time id="clock" dir="ltr"><span id="clock-main">--:--</span><span id="clock-seconds" aria-hidden="true"></span></time>
+      <div id="date"></div><div id="hijri"></div>
+    </section>
+    <section class="weather glass" aria-label="الطقس">
+      <div class="weather-reading"><strong id="temp" dir="ltr">—</strong><p id="condition" role="status">جارٍ تحديث الطقس…</p></div>
+      <span id="weather-icon" aria-hidden="true">☁</span>
+      <div id="metrics" class="metrics"></div>
+    </section>
+  </header>
+  <div class="dashboard">
+    <section class="prayers glass" aria-labelledby="prayer-title">
+      <div class="heading"><h2 id="prayer-title">مواقيت الصلاة</h2><span id="next"></span></div>
+      <div id="prayers" class="prayer-list"></div>
+    </section>
+    <section class="azkar glass" aria-labelledby="azkar-title">
+      <div class="azkar-heading"><h2 id="azkar-title">من الأذكار</h2><span id="dhikr-category"></span></div>
+      <button id="previous-dhikr" class="icon-button" aria-label="الذكر السابق">›</button>
+      <div id="dhikr-content"><p id="dhikr-text"></p><p id="dhikr-meta"></p></div>
+      <button id="next-dhikr" class="icon-button" aria-label="الذكر التالي">‹</button>
+    </section>
+    <section class="player glass" aria-labelledby="player-title">
+      <div class="track">
+        <div class="track-info">
+          <h2 id="player-title">القرآن الكريم</h2>
+          <button id="surah" aria-haspopup="dialog">اختر سورة</button>
+          <button id="reciter" aria-haspopup="dialog">اختر قارئًا</button>
+        </div>
+        <img class="cover" src="assets/art/recitation.webp" alt="">
+      </div>
+      <div class="timeline" dir="ltr"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1" value="0" aria-label="موضع التشغيل" disabled><span id="duration">0:00</span></div>
+      <div class="transport" dir="ltr">
+        <button id="previous" class="icon-button" aria-label="السورة السابقة" disabled><span class="media-icon" aria-hidden="true"></span></button>
+        <button id="play" class="icon-button" aria-label="تشغيل" disabled><span class="media-icon" aria-hidden="true"></span></button>
+        <button id="next-track" class="icon-button" aria-label="السورة التالية" disabled><span class="media-icon" aria-hidden="true"></span></button>
+      </div>
+      <p id="audio-status" role="status" hidden></p>
+      <audio id="audio" preload="none"></audio>
+    </section>
+  </div>
+  <footer class="credit">من تطوير : <bdi dir="ltr">Abdelrahman Sawaftah</bdi></footer>
 </main>
 <div id="overlay" hidden>
   <section class="glass panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title">

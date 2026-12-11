@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "revision": 0,
+  "city": null,
+  "brightness": 100,
+  "weather": true,
+  "player": true,
+  "azkar": "general",
+  "interval": 25,
+  "dhikr": 0
+}
